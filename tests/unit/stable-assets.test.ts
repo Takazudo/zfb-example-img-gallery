@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 // @ts-expect-error The postbuild helper intentionally remains executable JavaScript.
-import { copyStableAssets, discoverGeneratedIslandsEntry, islandRegistrations } from "../../scripts/stable-assets.mjs";
+import { copyStableAssets, discoverGeneratedIslandsEntry, islandRegistrations, retargetSsrAssetRecord } from "../../scripts/stable-assets.mjs";
 
 function hash(source: string) { return createHash("sha256").update(source).digest("hex").slice(0, 8); }
 
@@ -139,5 +139,30 @@ describe("stable generated assets", () => {
     expect(islandRegistrations(source)).toEqual([
       { exportName: "Gallery", identity: "Gallery", sourcePath: "components/gallery.tsx" },
     ]);
+  });
+
+  it("retargets the embedded SSR asset record onto the stable public URLs", () => {
+    const hashed = [
+      "const earlier = \"assets: { assets: [{\\\"kind\\\":\\\"css\\\"}]\";",
+      "createPageRouter({",
+      "  assets: { assets: [{",
+      "    \"kind\": \"css\",",
+      "    \"stableUrl\": \"/assets/styles.css\",",
+      "    \"url\": \"/assets/styles-abc12345.css\"",
+      "  }, {",
+      "    \"kind\": \"islands\",",
+      "    \"stableUrl\": \"/assets/islands.js\",",
+      "    \"url\": \"/assets/islands-abc12345.js\"",
+      "  }] }",
+      "});",
+    ].join("\n");
+    const once = retargetSsrAssetRecord(hashed);
+    expect(once).toContain("\"url\":\"/assets/app.css\"");
+    expect(once).toContain("\"url\":\"/assets/islands.js\"");
+    expect(once).not.toContain("styles-abc12345");
+    expect(once).not.toContain("islands-abc12345");
+    expect(once).toContain("const earlier = \"assets: { assets: [{\\\"kind\\\":\\\"css\\\"}]\";");
+    expect(retargetSsrAssetRecord(once)).toBe(once);
+    expect(() => retargetSsrAssetRecord("no record")).toThrow(/missing the finalized asset record/);
   });
 });

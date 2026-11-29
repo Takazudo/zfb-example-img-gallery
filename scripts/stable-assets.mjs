@@ -239,6 +239,65 @@ export function copyStableAssets(assetsDir, projectRoot = resolve(assetsDir, "..
   return { cssEntry, islandsEntry };
 }
 
+/** Public URLs request-time HTML must keep. zfb 8 rewrites the stable islands URL to its hashed twin. */
+export const SSR_STABLE_ASSET_URLS = {
+  css: "/assets/app.css",
+  islands: "/assets/islands.js",
+};
+
+const SSR_ASSET_RECORD_MARKER = "assets: { assets: ";
+
+/** Locate the asset record `zfb build` embeds in the SSR runtime bundle. */
+export function parseSsrAssetRecord(source) {
+  const start = source.lastIndexOf(SSR_ASSET_RECORD_MARKER);
+  if (start < 0) return null;
+  const jsonStart = start + SSR_ASSET_RECORD_MARKER.length;
+  let depth = 0;
+  let quote = "";
+  let escaped = false;
+  for (let i = jsonStart; i < source.length; i += 1) {
+    const char = source[i];
+    if (quote) {
+      if (escaped) { escaped = false; continue; }
+      if (char === "\\") { escaped = true; continue; }
+      if (char === quote) quote = "";
+      continue;
+    }
+    if (char === "\"" || char === "'" || char === "`") { quote = char; continue; }
+    if (char === "[") depth += 1;
+    else if (char === "]") {
+      depth -= 1;
+      if (depth === 0) {
+        const jsonEnd = i + 1;
+        let assets;
+        try { assets = JSON.parse(source.slice(jsonStart, jsonEnd)); }
+        catch (error) { fail(`SSR asset record is not JSON: ${error instanceof Error ? error.message : error}`); }
+        if (!Array.isArray(assets)) fail("SSR asset record is not an array");
+        return { assets, jsonStart, jsonEnd };
+      }
+    }
+  }
+  fail("SSR asset record is missing its closing bracket");
+}
+
+/**
+ * Point the SSR bundle's finalized asset URLs at the stable aliases.
+ * zfb 8 passes this record to `createPageRouter` and rewrites managed HTML,
+ * which would replace `/assets/islands.js` with the hashed filename and add
+ * a second stylesheet. `htmlResponse()` is left untouched, so both kinds of
+ * page have to keep the same public URLs.
+ */
+export function retargetSsrAssetRecord(source) {
+  const found = parseSsrAssetRecord(source);
+  if (!found) fail("SSR runtime bundle is missing the finalized asset record");
+  for (const kind of ["css", "islands"]) {
+    const matches = found.assets.filter((asset) => asset && asset.kind === kind);
+    if (matches.length !== 1) fail(`expected exactly one ${kind} asset in the SSR record, found ${matches.length}`);
+    matches[0].url = SSR_STABLE_ASSET_URLS[kind];
+  }
+  return `${source.slice(0, found.jsonStart)}${JSON.stringify(found.assets)}${source.slice(found.jsonEnd)}`;
+}
+
 const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const isMain = process.argv[1] && pathToFileURL(fileURLToPath(import.meta.url)).href === pathToFileURL(process.argv[1]).href;
 if (isMain) {
@@ -246,5 +305,10 @@ if (isMain) {
     const copied = copyStableAssets(join(repoRoot, "dist", "assets"), repoRoot);
     console.log(`[stable-assets] ${copied.cssEntry} -> assets/app.css`);
     console.log(`[stable-assets] finalized ${copied.islandsEntry} -> assets/islands.js`);
+    const innerPath = join(repoRoot, "dist", "_zfb_inner.mjs");
+    const before = readFileSync(innerPath, "utf8");
+    const after = retargetSsrAssetRecord(before);
+    if (after !== before) writeFileSync(innerPath, after);
+    console.log("[stable-assets] SSR asset record -> /assets/app.css, /assets/islands.js");
   } catch (error) { console.error(error instanceof Error ? error.message : error); process.exitCode = 1; }
 }
