@@ -47,8 +47,15 @@ function valid404(entryName: string) {
 </head><body><div data-zfb-island="InfiniteGalleryControllerIsland" data-when="load" ${MARKER}></div><div data-zfb-island="ThemeToggle" data-when="load" ${MARKER}></div><div data-zfb-island="DisplaySettings" data-when="load" ${MARKER}><dialog aria-labelledby="display-settings-title"><h2 id="display-settings-title">Display settings</h2><fieldset><legend>Gallery layout</legend><input type="radio" name="gallery-layout"><input type="radio" name="gallery-layout"><input type="radio" name="gallery-layout"><input type="radio" name="gallery-layout"><input type="radio" name="gallery-layout"></fieldset><fieldset><legend>Thumbnail ratio</legend><input type="radio" name="thumbnail-ratio"><input type="radio" name="thumbnail-ratio"><input type="radio" name="thumbnail-ratio"><input type="radio" name="thumbnail-ratio"></fieldset><fieldset><legend>Thumbnail width</legend><input type="radio" name="thumbnail-width"><input type="radio" name="thumbnail-width"><input type="radio" name="thumbnail-width"></fieldset></dialog></div></body></html>`;
 }
 
-function workerSource(build = BUILD, islands = ["DisplaySettings", "InfiniteGalleryControllerIsland", "ThemeToggle"]) {
-  return `globalThis.__zfb.zudoReactBuild = "${build}";\nglobalThis.__zfb.zudoReactIslands = ${JSON.stringify(islands)};`;
+function workerSource(
+  build = BUILD,
+  islands = ["DisplaySettings", "InfiniteGalleryControllerIsland", "ThemeToggle"],
+  assets = [
+    { kind: "css", stableUrl: "/assets/styles.css", url: "/assets/app.css" },
+    { kind: "islands", stableUrl: "/assets/islands.js", url: "/assets/islands.js" },
+  ],
+) {
+  return `globalThis.__zfb.zudoReactBuild = "${build}";\nglobalThis.__zfb.zudoReactIslands = ${JSON.stringify(islands)};\ncreatePageRouter({ assets: { assets: ${JSON.stringify(assets)} } });`;
 }
 
 type FixtureOptions = {
@@ -249,6 +256,22 @@ describe("SSR invariants", () => {
       const problems = scanBuildOutput(data.root);
       expect(problems).toContain(`Worker SSR build fedcba9876543210 does not match client manifest build ${BUILD}`);
       expect(problems).toContain("Worker SSR islands [DisplaySettings, ThemeToggle] do not match the client manifest");
+    } finally {
+      rmSync(data.root, { recursive: true });
+    }
+  });
+
+  it("rejects an SSR asset record that still points at hashed production URLs", () => {
+    const data = buildFixture({
+      workerSource: workerSource(BUILD, ["DisplaySettings", "InfiniteGalleryControllerIsland", "ThemeToggle"], [
+        { kind: "css", stableUrl: "/assets/styles.css", url: "/assets/styles-abc12345.css" },
+        { kind: "islands", stableUrl: "/assets/islands.js", url: "/assets/islands-abc12345.js" },
+      ]),
+    });
+    try {
+      const problems = scanBuildOutput(data.root);
+      expect(problems).toContain("SSR css asset URL must stay /assets/app.css, found /assets/styles-abc12345.css");
+      expect(problems).toContain("SSR islands asset URL must stay /assets/islands.js, found /assets/islands-abc12345.js");
     } finally {
       rmSync(data.root, { recursive: true });
     }

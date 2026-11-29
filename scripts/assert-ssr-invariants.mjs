@@ -8,6 +8,8 @@ import {
   discoverGeneratedIslandsEntry,
   extractRelativeReferences,
   islandRegistrations,
+  parseSsrAssetRecord,
+  SSR_STABLE_ASSET_URLS,
 } from "./stable-assets.mjs";
 
 const PRERENDER_FALSE = /export\s+const\s+prerender\s*=\s*false\b/;
@@ -333,6 +335,24 @@ function attribute(attrs, name) {
   return attrs.match(new RegExp(`\\b${name}=["']([^"']*)["']`, "i"))?.[1];
 }
 
+export function scanSsrAssetRecord(source) {
+  const found = parseSsrAssetRecord(source);
+  if (!found) return ["SSR bundle is missing the finalized asset record"];
+  const problems = [];
+  for (const kind of ["css", "islands"]) {
+    const matches = found.assets.filter((asset) => asset && asset.kind === kind);
+    if (matches.length !== 1) {
+      problems.push(`SSR asset record must contain exactly one ${kind} entry, found ${matches.length}`);
+      continue;
+    }
+    const expected = SSR_STABLE_ASSET_URLS[kind];
+    if (matches[0].url !== expected) {
+      problems.push(`SSR ${kind} asset URL must stay ${expected}, found ${matches[0].url}`);
+    }
+  }
+  return problems;
+}
+
 function scanSsg404(html, generatedEntry) {
   const problems = [];
   const scripts = scriptTags(html);
@@ -453,6 +473,7 @@ export function scanBuildOutput(distDir = "dist") {
         workerSource: files.includes("_zfb_inner.mjs") ? readFileSync(join(distDir, "_zfb_inner.mjs"), "utf8") : undefined,
       }));
       if (!files.includes("_zfb_inner.mjs")) problems.push("missing Worker SSR bundle _zfb_inner.mjs");
+      else problems.push(...scanSsrAssetRecord(readFileSync(join(distDir, "_zfb_inner.mjs"), "utf8")));
       for (const identifier of PORTABLE_IDENTIFIERS) {
         if (!entrySource.includes(identifier)) {
           problems.push(`generated islands entry is missing portable source identifier: ${identifier}`);
