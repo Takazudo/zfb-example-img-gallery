@@ -18,7 +18,7 @@
     "test:all": "vitest run",
     "//cf": "Binding-realistic dev loop. Port 8788 is the base URL the seeding script defaults to. --persist-to pins ONE local state dir so dev, the CLI and the seeder all address the same D1/R2.",
     "dev:cf:setup": "wrangler d1 migrations apply img-gallery --local --persist-to .wrangler/state && pnpm build",
-    "dev:cf": "pnpm dev:cf:setup && concurrently --names 'wrangler,watch' --kill-others 'wrangler dev --port 8788 --persist-to .wrangler/state' \"chokidar 'pages/**/*.tsx' 'components/**/*.tsx' 'layouts/**/*.tsx' 'lib/**/*.ts' 'styles/**/*.css' --command 'pnpm build' --initial false --debounce 200\""
+    "dev:cf": "pnpm dev:cf:setup && concurrently --names 'wrangler,watch' --kill-others 'wrangler dev --port 8788 --persist-to .wrangler/state' \"chokidar 'pages/**/*.tsx' 'components/**/*.tsx' 'layouts/**/*.tsx' 'lib/**/*.ts' 'styles/**/*.css' 'zfb.config.ts' 'lib/og-card-layout.mjs' 'public/**/*' 'scripts/stable-assets.mjs' --command 'pnpm build' --initial false --debounce 200\""
   },
   "dependencies": {
     "@takazudo/zfb": "8.0.0",
