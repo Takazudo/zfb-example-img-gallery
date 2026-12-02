@@ -285,7 +285,9 @@ export function parseSsrAssetRecord(source) {
  * zfb 8 passes this record to `createPageRouter` and rewrites managed HTML,
  * which would replace `/assets/islands.js` with the hashed filename and add
  * a second stylesheet. `htmlResponse()` is left untouched, so both kinds of
- * page have to keep the same public URLs.
+ * page have to keep the same public URLs. zfb 8.1.0's `injectHeadAssets = false`
+ * only skips those injected tags (zudo-front-builder#4914); the rewrite still
+ * runs, so this retarget stays.
  */
 export function retargetSsrAssetRecord(source) {
   const found = parseSsrAssetRecord(source);
