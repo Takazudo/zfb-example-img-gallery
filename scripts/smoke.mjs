@@ -1,11 +1,5 @@
 #!/usr/bin/env node
-import { readFileSync } from "node:fs";
-
-const wranglerToml = readFileSync(new URL("../wrangler.toml", import.meta.url), "utf8");
-// The active production route is also the canonical/Open Graph origin.
-const configuredHostname = wranglerToml.match(/^\s*pattern\s*=\s*"([^"]+)"/m)?.[1]
-  ?? "zfb-example-img-gallery.takazudomodular.com";
-const target = process.env.SMOKE_URL ?? `https://${configuredHostname}/`;
+const target = process.env.SMOKE_URL ?? "https://zfb-example-img-gallery.zudolab.dev/";
 const requireLive = process.env.SMOKE_REQUIRE_LIVE === "1";
 const navigationHeaders = {
   accept: "text/html,application/xhtml+xml",
