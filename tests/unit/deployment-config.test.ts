@@ -7,12 +7,13 @@ const wranglerConfig = readFileSync("wrangler.toml", "utf8");
 const zfbConfig = readFileSync("zfb.config.ts", "utf8");
 
 describe("production origin configuration", () => {
-  it("keeps the canonical site on an active production-only custom domain", () => {
+  it("keeps dashboard domains separate from CI and preview resources isolated", () => {
     const production = cfConfig({ mode: "production", isPreview: false }).worker;
     const preview = cfConfig({ mode: "preview", isPreview: true }).worker;
     const site = zfbConfig.match(/\bsite:\s*"([^"]+)"/);
-    expect(site?.[1]).toBe(`https://${production.domains[0]}`);
-    expect(preview.domains).toEqual([]);
+    expect(site?.[1]).toBe("https://zfb-example-img-gallery.zudolab.dev");
+    expect(production).not.toHaveProperty("domains");
+    expect(preview).not.toHaveProperty("domains");
     expect(preview.env.DB.id).not.toBe(production.env.DB.id);
     expect(preview.env.BUCKET.name).not.toBe(production.env.BUCKET.name);
   });

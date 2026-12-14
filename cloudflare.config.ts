@@ -12,8 +12,7 @@ export default defineConfig(({
       compatibilityFlags: ["nodejs_compat"],
       workersDev: true,
       previewUrls: true,
-      // Keep the existing domain attached until the new address is verified.
-      domains: preview ? [] : ["zfb-example-img-gallery.zudolab.dev", "zfb-example-img-gallery.takazudomodular.com"],
+      // Domains are managed in the Cloudflare dashboard, not by this deploy token.
       assets: {
         notFoundHandling: "404-page",
       runWorkerFirst: [

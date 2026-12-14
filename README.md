@@ -1,8 +1,8 @@
 # Stillframe
 
-Stillframe is a small, server-rendered photo gallery built with [zfb](https://github.com/Takazudo/zudo-front-builder) 6 (zudo-react and zudo-wind), and Cloudflare's D1, R2, and Images bindings. It is intentionally a plain web application: forms submit to the Worker, the Worker writes the binding-backed state, and the response redirects back to a clean URL.
+Stillframe is a small, server-rendered photo gallery built with [zfb](https://github.com/Takazudo/zudo-front-builder) 9.0.3 (zudo-react and zudo-wind), and Cloudflare's D1, R2, and Images bindings. It is intentionally a plain web application: forms submit to the Worker, the Worker writes the binding-backed state, and the response redirects back to a clean URL.
 
-**Live:** [zfb-example-img-gallery.zudolab.dev](https://zfb-example-img-gallery.zudolab.dev). `zfb.config.ts` and the production-only domains in `cloudflare.config.ts` share the canonical origin. Preview mode has no custom domain. The permanent workers.dev URL remains available as an operational fallback; see the [Cloudflare setup runbook](docs/cloudflare-setup.md).
+**Live:** [zfb-example-img-gallery.zudolab.dev](https://zfb-example-img-gallery.zudolab.dev). `zfb.config.ts` defines the canonical origin. Cloudflare custom domains are dashboard-managed for the production Worker only; preview mode has no custom domain. The permanent workers.dev URL remains available as an operational fallback; see the [Cloudflare setup runbook](docs/cloudflare-setup.md).
 
 The source exposes `SITE_NAME` and `SITE_TWITTER` (`Stillframe` and `@takazudo`) but no `SITE_ORIGIN` constant; the zfb `site` setting and production custom-domain route are the matching origin contract.
 
@@ -26,7 +26,7 @@ Every mutation remains a plain `<form method="post">` fallback. Favorites and ow
 
 | Concern | How |
 | --- | --- |
-| Framework | zfb 8.1.4 with zudo-react (`@takazudo/zfb/zudo-react`) and zudo-wind (`owned-v1` reset, explicit tokens in `zfb.config.ts`, plus an authored parity block in `styles/global.css`). There is no Tailwind and no Preact. |
+| Framework | zfb 9.0.3 with zudo-react (`@takazudo/zfb/zudo-react`) and zudo-wind (`owned-v1` reset, explicit tokens in `zfb.config.ts`, plus an authored parity block in `styles/global.css`). There is no Tailwind and no Preact. |
 | Page rendering | Pages render through the named `renderToString` from `@takazudo/zfb/zudo-react/server` (see `lib/render.ts`) |
 | Stable assets | `pnpm build` runs `scripts/stable-assets.mjs`, which publishes the hashed CSS and islands entry under the stable aliases `/assets/app.css` and `/assets/islands.js` that SSR markup links to |
 | Rendering | **100% SSR** — every page exports `prerender = false`, except the single prerendered `pages/404.tsx` |
