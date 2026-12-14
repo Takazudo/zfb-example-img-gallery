@@ -1,4 +1,6 @@
 #!/usr/bin/env node
+import { assertOgImageOrigin, RetryableSmokeError } from "./og-smoke-origin.mjs";
+
 const target = process.env.SMOKE_URL ?? "https://zfb-example-img-gallery.zudolab.dev/";
 const requireLive = process.env.SMOKE_REQUIRE_LIVE === "1";
 const navigationHeaders = {
@@ -26,8 +28,6 @@ const TLS_SKIP_CODES = new Set([
 ]);
 const SKIP_CODES = new Set([...DNS_SKIP_CODES, ...TLS_SKIP_CODES]);
 const RETRY_DELAYS_MS = [5_000, 15_000, 30_000, 60_000];
-
-class RetryableSmokeError extends Error {}
 
 function errorCodes(error) {
   const codes = new Set();
@@ -101,9 +101,7 @@ async function checkPage() {
   const ogTag = detailHtml.match(/<meta\b[^>]*\bproperty=["']og:image["'][^>]*>/i)?.[0];
   const ogImage = ogTag?.match(/\bcontent=["']([^"']+)["']/i)?.[1];
   if (!ogImage) throw new Error("photo detail is missing an absolute og:image URL");
-  if (new URL(ogImage).origin !== new URL(target).origin) {
-    throw new Error(`og:image origin does not match production: ${ogImage}`);
-  }
+  assertOgImageOrigin(ogImage, target);
 
   const ogResponse = await fetch(ogImage, { redirect: "follow" });
   if (ogResponse.status >= 500 || ogResponse.status === 429) {
@@ -142,6 +140,7 @@ async function main() {
       }
       if ((error instanceof RetryableSmokeError || deploymentNetworkError)
         && attempt < RETRY_DELAYS_MS.length) {
+        console.log(`::notice::Waiting for production smoke readiness: ${formatError(error)}`);
         await new Promise((resolve) => setTimeout(resolve, RETRY_DELAYS_MS[attempt]));
         continue;
       }
