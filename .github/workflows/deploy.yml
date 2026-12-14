@@ -49,6 +49,8 @@ jobs:
         run: pnpm typecheck:e2e
       - name: Unit / SSR / handler tests
         run: pnpm exec vitest run --project unit --project ssr --project handlers
+      - name: Smoke readiness contract
+        run: node --test scripts/og-smoke-origin.test.mjs
       - name: Build
         run: pnpm build
       # The Workers pool reads wrangler.toml's main (dist/_worker.js), so the
