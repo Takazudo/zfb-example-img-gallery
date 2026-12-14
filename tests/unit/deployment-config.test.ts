@@ -1,28 +1,32 @@
 import { readFileSync, readdirSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 
+import cfConfig from "../../cloudflare.config";
+
 const wranglerConfig = readFileSync("wrangler.toml", "utf8");
 const zfbConfig = readFileSync("zfb.config.ts", "utf8");
 
 describe("production origin configuration", () => {
-  it("keeps the canonical site on an active production-only custom domain", () => {
-    const route = wranglerConfig.match(
-      /^\[\[routes\]\]\s*\npattern\s*=\s*"([^"]+)"\s*\ncustom_domain\s*=\s*true\s*$/m,
-    );
+  it("keeps dashboard domains separate from CI and preview resources isolated", () => {
+    const production = cfConfig({ mode: "production", isPreview: false }).worker;
+    const preview = cfConfig({ mode: "preview", isPreview: true }).worker;
     const site = zfbConfig.match(/\bsite:\s*"([^"]+)"/);
-    const previewHeader = wranglerConfig.match(/^\[env\.preview\]\s*$/m);
-
-    expect(route?.[1]).toBeDefined();
-    expect(site?.[1]).toBe(`https://${route?.[1]}`);
-    expect(route?.index).toBeLessThan(previewHeader?.index ?? -1);
-    expect(wranglerConfig).toMatch(/\[env\.preview\]\s*\nroutes\s*=\s*\[\]/);
+    expect(site?.[1]).toBe("https://zfb-example-img-gallery.zudolab.dev");
+    expect(production).not.toHaveProperty("domains");
+    expect(preview).not.toHaveProperty("domains");
+    expect(preview.env.DB.id).not.toBe(production.env.DB.id);
+    expect(preview.env.BUCKET.name).not.toBe(production.env.BUCKET.name);
   });
 
   it("routes both bare and child My Photos paths through the Worker", () => {
+    const config = cfConfig({ mode: "production", isPreview: false }).worker;
+    expect(config.assets.runWorkerFirst).toEqual(expect.arrayContaining(["/my-photos", "/my-photos/*"]));
     expect(wranglerConfig).toMatch(/"\/my-photos", "\/my-photos\/\*"/);
   });
 
   it("routes both bare and child Favorites paths through the Worker", () => {
+    const config = cfConfig({ mode: "production", isPreview: false }).worker;
+    expect(config.assets.runWorkerFirst).toEqual(expect.arrayContaining(["/favorites", "/favorites/*"]));
     expect(wranglerConfig).toMatch(/"\/favorites", "\/favorites\/\*"/);
   });
 

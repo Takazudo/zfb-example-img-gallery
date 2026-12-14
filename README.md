@@ -1,8 +1,8 @@
 # Stillframe
 
-Stillframe is a small, server-rendered photo gallery built with [zfb](https://github.com/Takazudo/zudo-front-builder) 6 (zudo-react and zudo-wind), and Cloudflare's D1, R2, and Images bindings. It is intentionally a plain web application: forms submit to the Worker, the Worker writes the binding-backed state, and the response redirects back to a clean URL.
+Stillframe is a small, server-rendered photo gallery built with [zfb](https://github.com/Takazudo/zudo-front-builder) 9.0.3 (zudo-react and zudo-wind), and Cloudflare's D1, R2, and Images bindings. It is intentionally a plain web application: forms submit to the Worker, the Worker writes the binding-backed state, and the response redirects back to a clean URL.
 
-**Live:** [zfb-example-img-gallery.takazudomodular.com](https://zfb-example-img-gallery.takazudomodular.com). `zfb.config.ts` and the active production-only `[[routes]]` block in `wrangler.toml` share that canonical/Open Graph origin; `[env.preview]` explicitly clears the route. The permanent workers.dev URL remains available as an operational fallback; see the [Cloudflare setup runbook](docs/cloudflare-setup.md).
+**Live:** [zfb-example-img-gallery.zudolab.dev](https://zfb-example-img-gallery.zudolab.dev). `zfb.config.ts` defines the canonical origin. Cloudflare custom domains are dashboard-managed for the production Worker only; preview mode has no custom domain. The permanent workers.dev URL remains available as an operational fallback; see the [Cloudflare setup runbook](docs/cloudflare-setup.md).
 
 The source exposes `SITE_NAME` and `SITE_TWITTER` (`Stillframe` and `@takazudo`) but no `SITE_ORIGIN` constant; the zfb `site` setting and production custom-domain route are the matching origin contract.
 
@@ -26,7 +26,7 @@ Every mutation remains a plain `<form method="post">` fallback. Favorites and ow
 
 | Concern | How |
 | --- | --- |
-| Framework | zfb 8.1.4 with zudo-react (`@takazudo/zfb/zudo-react`) and zudo-wind (`owned-v1` reset, explicit tokens in `zfb.config.ts`, plus an authored parity block in `styles/global.css`). There is no Tailwind and no Preact. |
+| Framework | zfb 9.0.3 with zudo-react (`@takazudo/zfb/zudo-react`) and zudo-wind (`owned-v1` reset, explicit tokens in `zfb.config.ts`, plus an authored parity block in `styles/global.css`). There is no Tailwind and no Preact. |
 | Page rendering | Pages render through the named `renderToString` from `@takazudo/zfb/zudo-react/server` (see `lib/render.ts`) |
 | Stable assets | `pnpm build` runs `scripts/stable-assets.mjs`, which publishes the hashed CSS and islands entry under the stable aliases `/assets/app.css` and `/assets/islands.js` that SSR markup links to |
 | Rendering | **100% SSR** — every page exports `prerender = false`, except the single prerendered `pages/404.tsx` |
@@ -35,7 +35,7 @@ Every mutation remains a plain `<form method="post">` fallback. Favorites and ow
 | Social cards | Cloudflare Images binding (`env.IMAGES`), generated once and persisted to R2 |
 | Auth | email + password, PBKDF2 (Web Crypto), opaque server-side session cookie |
 | Client JS | zfb navigation/island runtime plus theme/display/favorite/delete controllers |
-| Deploy | GitHub Actions → `wrangler deploy`; D1 migrations applied in CI |
+| Deploy | GitHub Actions → `cf deploy --prebuilt`; D1 migrations applied in CI |
 
 ### Clean URLs, no `paths()`
 
@@ -153,7 +153,7 @@ There is deliberately no `og_key` column. The card key is derived from the photo
 
 This is a standalone package. The zfb packages are ordinary npm registry dependencies with no `file:` links; the `zfb` CLI ships as prebuilt platform binaries through optional dependencies, so the package-install step is the whole setup.
 
-`@takazudo/zfb`, `@takazudo/zfb-runtime`, and `@takazudo/zfb-adapter-cloudflare` are exact-pinned and in lockstep at the validated `8.1.4`. `wrangler` is also exact-pinned, at `4.85.0`. The package manager is pnpm `10.34.1`, and the required Node version is `>=24.0.0` (zfb 5.0.0 raised `engines.node` from 22). There is no Preact, Tailwind, or `tailwindcss` dependency: zudo-react is the owned JSX runtime and zudo-wind compiles the utility classes inside the zfb binary. zfb 8 bundles only with the embedded Rolldown bundler; do not set `ZFB_BUNDLER`, `ZFB_ROLLDOWN_PROTOTYPE`, or `ZFB_ESBUILD_BIN`. zfb 8 removes the global content helpers (`getCollection`, `getEntry`, content snapshots). This app keeps its content in D1 and does not import them.
+`@takazudo/zfb`, `@takazudo/zfb-runtime`, and `@takazudo/zfb-adapter-cloudflare` are exact-pinned and in lockstep at the validated `9.0.3`. `wrangler` is also exact-pinned, at `4.85.0`. The package manager is pnpm `10.34.1`, and the required Node version is `>=24.0.0` (zfb 5.0.0 raised `engines.node` from 22). There is no Preact, Tailwind, or `tailwindcss` dependency: zudo-react is the owned JSX runtime and zudo-wind compiles the utility classes inside the zfb binary. zfb 8 bundles only with the embedded Rolldown bundler; do not set `ZFB_BUNDLER`, `ZFB_ROLLDOWN_PROTOTYPE`, or `ZFB_ESBUILD_BIN`. zfb 8 removes the global content helpers (`getCollection`, `getEntry`, content snapshots). This app keeps its content in D1 and does not import them.
 
 A major zfb bump (2.x to 3.x was one) is a migration, not a two-line edit: the renderer, the class grammar and the emitted asset shape all change. Use the `l-handle-zfb-update` skill (`.claude/skills/l-handle-zfb-update/SKILL.md`), which requires the parity and invariant checks listed there.
 
@@ -281,7 +281,7 @@ Local verification has a broader limitation than the old crop warning. Miniflare
 
 The [Cloudflare setup runbook](docs/cloudflare-setup.md) is the source of truth for the ordered from-zero flow: API token, GitHub secrets, D1 and R2 resources, deploy, and verification. The repository secrets are `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID`; the runbook contains the permission table and must not be duplicated here.
 
-GitHub Actions always installs with the frozen lockfile and runs the typecheck, Vitest, build, invariant, and browser gates. Until the two bootstrap UUIDs and repository secrets are configured, it reports that Cloudflare deployment is deferred while keeping those local gates mandatory. Once configured, a push to `main` applies remote migrations to `img-gallery` and runs `pnpm exec wrangler deploy` for production. A pull request instead migrates `img-gallery-preview` with `--env preview` and uploads a preview version with `--preview-alias pr-<N>`; it never touches production resources. Migrations are applied by CI rather than by hand. The initial production deploy uses the permanent `workers.dev` URL; activate the custom domain only after production has been seeded, because the custom-domain smoke requires at least three server-rendered photos.
+GitHub Actions always runs local verification. It packages the built output through the ZFB adapter, then uses `cf deploy --prebuilt --mode production` on main. PRs upload only an isolated preview Worker version, with its own D1 and R2. Existing D1 migrations are applied in CI using the IDs selected by the same Cloudflare configuration. Wrangler remains pinned for the existing local integration pool, fixture setup and seed/backfill scripts, not deployment.
 
 The workflow runs the `@smoke` Playwright lane before either deployment, uploads its diagnostics on failure or cancellation, and runs `scripts/smoke.mjs` against production after a successful main-branch deploy. See [TESTING.md](TESTING.md).
 

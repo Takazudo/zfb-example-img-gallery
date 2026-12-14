@@ -1,3 +1,4 @@
+# Used by legacy local integration/fixture helpers only. See cloudflare.config.ts for CI deployments.
 name = "zfb-example-img-gallery"
 # Wrangler 4.85.0's bundled local runtime supports compatibility dates through
 # 2026-05-01. Keep this pinned until the project can deliberately upgrade the
@@ -56,9 +57,6 @@ bucket_name = "img-gallery"
 
 # Custom domain, PRODUCTION ONLY. Keep this block above [env.preview]; the
 # preview environment explicitly clears inherited routes below.
-[[routes]]
-pattern = "zfb-example-img-gallery.takazudomodular.com"
-custom_domain = true
 
 # Preview bindings are non-inheritable and therefore repeated in full.
 [env.preview]

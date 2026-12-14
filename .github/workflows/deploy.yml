@@ -12,7 +12,7 @@ permissions:
 
 concurrency:
   group: deploy-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   build-and-deploy:
@@ -36,10 +36,6 @@ jobs:
           set -euo pipefail
           configured=true
           if [ -z "${CLOUDFLARE_API_TOKEN:-}" ] || [ -z "${CLOUDFLARE_ACCOUNT_ID:-}" ]; then
-            configured=false
-          fi
-          uuid='[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}'
-          if [ "$(grep -Ec "^database_id = \"${uuid}\"$" wrangler.toml || true)" -ne 2 ]; then
             configured=false
           fi
           echo "configured=${configured}" >> "$GITHUB_OUTPUT"
@@ -82,20 +78,24 @@ jobs:
         if: steps.cloudflare.outputs.configured != 'true'
         run: echo "::notice::Cloudflare deployment deferred until bootstrap IDs and repository secrets are configured; all local CI gates passed."
 
-      # Idempotent: wrangler tracks applied migrations in `d1_migrations`.
+      - name: Package tested Worker
+        env:
+          DEPLOY_MODE: ${{ github.event_name == 'pull_request' && 'preview' || 'production' }}
+        run: |
+          pnpm package:cf --mode "$DEPLOY_MODE"
+          env -u CLOUDFLARE_API_TOKEN -u CLOUDFLARE_ACCOUNT_ID pnpm exec cf deploy --prebuilt --mode "$DEPLOY_MODE" --dry-run
+
       - name: Apply D1 migrations (remote)
         if: steps.cloudflare.outputs.configured == 'true'
+        env:
+          DEPLOY_MODE: ${{ github.event_name == 'pull_request' && 'preview' || 'production' }}
         run: |
-          if [ "${{ github.event_name }}" = "pull_request" ]; then
-            pnpm exec wrangler d1 migrations apply img-gallery-preview --env preview --remote
-          else
-            pnpm exec wrangler d1 migrations apply img-gallery --remote
-          fi
+          db_id=$(node scripts/cf-db-id.mjs "$DEPLOY_MODE")
+          pnpm exec cf d1 migrations apply "$db_id" --mode "$DEPLOY_MODE" --dir ./migrations
 
-      # `--env=""` explicitly selects top-level (production) config.
       - name: Deploy production Worker
-        if: steps.cloudflare.outputs.configured == 'true' && github.event_name != 'pull_request'
-        run: pnpm exec wrangler deploy --env=""
+        if: steps.cloudflare.outputs.configured == 'true' && github.event_name == 'push'
+        run: pnpm exec cf deploy --prebuilt --mode production
 
       # A Worker script must exist before its workers.dev settings can be
       # changed. On a fresh account, create one unaliased bootstrap version.
@@ -103,23 +103,23 @@ jobs:
         if: steps.cloudflare.outputs.configured == 'true' && github.event_name == 'pull_request'
         run: |
           set -euo pipefail
-          if pnpm exec wrangler versions list --env preview --json > /dev/null; then
+          if pnpm exec cf workers versions list --worker zfb-example-img-gallery-preview > /dev/null; then
             exit 0
           fi
           echo "::notice::Creating the initial preview Worker version before enabling preview URLs"
-          pnpm exec wrangler versions upload --env preview
+          pnpm exec cf workers versions create --prebuilt --mode preview
 
       # `versions upload` deliberately leaves trigger configuration untouched.
       # Apply workers_dev/preview_urls before creating the aliased version so
       # Cloudflare marks that version as previewable at upload time.
       - name: Apply PR preview triggers
         if: steps.cloudflare.outputs.configured == 'true' && github.event_name == 'pull_request'
-        run: pnpm exec wrangler triggers deploy --env preview
+        run: pnpm exec cf workers triggers deploy --prebuilt --mode preview
 
       - name: Upload PR preview version
         if: steps.cloudflare.outputs.configured == 'true' && github.event_name == 'pull_request'
         run: |
-          pnpm exec wrangler versions upload --env preview \
+          pnpm exec cf workers versions create --prebuilt --mode preview \
             --preview-alias "pr-${{ github.event.pull_request.number }}"
 
       # Preview URLs follow <alias>-<worker>.<account-subdomain>.workers.dev.

@@ -4,7 +4,9 @@
   "private": true,
   "type": "module",
   "packageManager": "pnpm@10.34.1",
-  "engines": { "node": ">=24.0.0" },
+  "engines": {
+    "node": ">=24.0.0"
+  },
   "scripts": {
     "predev": "rm -rf dist .zfb .zfb-build",
     "dev": "zfb dev",
@@ -18,12 +20,13 @@
     "test:all": "vitest run",
     "//cf": "Binding-realistic dev loop. Port 8788 is the base URL the seeding script defaults to. --persist-to pins ONE local state dir so dev, the CLI and the seeder all address the same D1/R2.",
     "dev:cf:setup": "wrangler d1 migrations apply img-gallery --local --persist-to .wrangler/state && pnpm build",
-    "dev:cf": "pnpm dev:cf:setup && concurrently --names 'wrangler,watch' --kill-others 'wrangler dev --port 8788 --persist-to .wrangler/state' \"chokidar 'pages/**/*.tsx' 'components/**/*.tsx' 'layouts/**/*.tsx' 'lib/**/*.ts' 'styles/**/*.css' 'zfb.config.ts' 'lib/og-card-layout.mjs' 'public/**/*' 'scripts/stable-assets.mjs' --command 'pnpm build' --initial false --debounce 200\""
+    "dev:cf": "pnpm dev:cf:setup && concurrently --names 'wrangler,watch' --kill-others 'wrangler dev --port 8788 --persist-to .wrangler/state' \"chokidar 'pages/**/*.tsx' 'components/**/*.tsx' 'layouts/**/*.tsx' 'lib/**/*.ts' 'styles/**/*.css' 'zfb.config.ts' 'lib/og-card-layout.mjs' 'public/**/*' 'scripts/stable-assets.mjs' --command 'pnpm build' --initial false --debounce 200\"",
+    "package:cf": "zfb-adapter-cloudflare package"
   },
   "dependencies": {
-    "@takazudo/zfb": "8.1.4",
-    "@takazudo/zfb-adapter-cloudflare": "8.1.4",
-    "@takazudo/zfb-runtime": "8.1.4",
+    "@takazudo/zfb": "9.0.3",
+    "@takazudo/zfb-adapter-cloudflare": "9.0.3",
+    "@takazudo/zfb-runtime": "9.0.3",
     "blurhash": "2.0.5",
     "fast-png": "8.0.0",
     "fflate": "0.8.3"
@@ -40,9 +43,15 @@
     "sharp": "^0.34.0",
     "typescript": "^5.9.3",
     "vitest": "^4.1.0",
-    "wrangler": "4.85.0"
+    "wrangler": "4.85.0",
+    "cf": "1.1.0"
   },
   "pnpm": {
-    "onlyBuiltDependencies": ["esbuild", "onnxruntime-node", "sharp", "workerd"]
+    "onlyBuiltDependencies": [
+      "esbuild",
+      "onnxruntime-node",
+      "sharp",
+      "workerd"
+    ]
   }
 }

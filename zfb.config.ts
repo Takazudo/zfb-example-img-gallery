@@ -63,5 +63,5 @@ export default defineConfig({
   adapter: "@takazudo/zfb-adapter-cloudflare",
   // Emitted as globalThis.__zfb.site — the single source of truth for absolute
   // canonical / OpenGraph URLs. Distinct from `base` (a sub-path mount prefix).
-  site: "https://zfb-example-img-gallery.takazudomodular.com",
+  site: "https://zfb-example-img-gallery.zudolab.dev",
 });

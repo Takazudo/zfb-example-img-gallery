@@ -16,7 +16,7 @@ before using any command in this document.
 | D1 databases | `img-gallery` (production) and `img-gallery-preview` (PR previews) |
 | R2 buckets | `img-gallery` (production) and `img-gallery-preview` (PR previews) |
 | Bindings | `env.DB` (D1), `env.BUCKET` (R2), `env.IMAGES` (Cloudflare Images), `env.ASSETS` (Static Assets) |
-| Custom domain | `zfb-example-img-gallery.takazudomodular.com` (production only) |
+| Custom domain | `zfb-example-img-gallery.zudolab.dev` (production only) |
 | Worker secrets | **None** |
 
 The production and preview resources are deliberately separate. A pull request must never write to
@@ -146,114 +146,13 @@ Do **not** enable public access on either R2 bucket. Photos are served only thro
 proxy route `/img/[...key]`, and the social-card generator reads raw bytes through the binding.
 Private buckets are a deliberate property of this design.
 
-## 5. Confirm the `wrangler.toml` bindings
+## 5. Confirm mode-specific bindings
 
-Before the first deploy, reconcile the committed file with this shape. The UUID placeholders below
-stand for the values returned by `pnpm exec wrangler d1 list --json`; do not copy placeholder text
-into a live configuration. This repository has already completed its seed and therefore keeps the
-production route active. For a fresh account, temporarily comment that route for the initial
-workers.dev deployment, seed the production database, then restore it as described in sections 8
-and 9. Never leave `zfb.config.ts` pointing at a hostname that will remain unattached.
+CI reads `cloudflare.config.ts` and preserves the production and preview Workers' distinct D1 IDs and R2 buckets, plus their Images and Assets bindings. Preserve the worker-first route list and `nodejs_compat`. Update the local `wrangler.toml` mirror if an ID intentionally changes; it serves the existing integration-test pool and seed/backfill tools.
 
-```toml
-name = "zfb-example-img-gallery"
-compatibility_date = "2026-08-01"
+## 6. Apply migrations
 
-# REQUIRED. The zfb Cloudflare adapter threads `env` into SSR routes via
-# AsyncLocalStorage from `node:async_hooks`; without this the Worker will not boot.
-compatibility_flags = ["nodejs_compat"]
-
-main = "./dist/_worker.js"
-
-# These two keys MUST stay above the first table header: in TOML any key written
-# after a table header belongs to that table.
-workers_dev = true
-preview_urls = true
-
-[assets]
-directory = "./dist"
-binding = "ASSETS"
-not_found_handling = "404-page"
-
-# Every route in this app is SSR. The asset layer runs before the Worker, so a
-# navigation request for an unlisted path is answered by dist/404.html instead.
-# These are globs: "/authors/*" does not match bare "/authors".
-# "/assets/*" is deliberately absent so hashed CSS is served straight from the edge.
-run_worker_first = [
-  "/", "/page/*",
-  "/photos/*",
-  "/authors", "/authors/*",
-  "/tags", "/tags/*",
-  "/favorites", "/favorites/*",
-  "/my-photos", "/my-photos/*",
-  "/img/*",
-  "/og/*",
-  "/register", "/login", "/logout", "/settings", "/upload",
-]
-
-# Cloudflare Images RPC used to generate the 1200x630 social cards.
-[images]
-binding = "IMAGES"
-
-# PRODUCTION ONLY. Keep this block above [env.preview].
-[[routes]]
-pattern = "zfb-example-img-gallery.takazudomodular.com"
-custom_domain = true
-
-[[d1_databases]]
-binding = "DB"
-database_name = "img-gallery"
-database_id = "<uuid from pnpm exec wrangler d1 list>"
-
-[[r2_buckets]]
-binding = "BUCKET"
-bucket_name = "img-gallery"
-
-[env.preview]
-# `routes` is inheritable; this explicit empty list prevents a PR from
-# claiming the production custom domain.
-routes = []
-
-[env.preview.images]
-binding = "IMAGES"
-
-[[env.preview.d1_databases]]
-binding = "DB"
-database_name = "img-gallery-preview"
-database_id = "<uuid from pnpm exec wrangler d1 list>"
-
-[[env.preview.r2_buckets]]
-binding = "BUCKET"
-bucket_name = "img-gallery-preview"
-```
-
-Bindings are not inherited by named environments. If production has a `DB`, `BUCKET`, or `IMAGES`
-binding that `[env.preview]` lacks, fix the configuration before deploying; otherwise the PR
-preview will bind to nothing or to the wrong resource. Keep the `ASSETS` Static Assets binding and
-the production route at the top level exactly as shown.
-
-## 6. Apply migrations locally and remotely
-
-Pin one persistence directory for every local command. Keep this variable in the same shell (or
-re-export it) when starting the local Worker, running the seed, and running the thumbnail backfill;
-otherwise those commands can address different local D1/R2 state.
-
-```sh
-PERSIST=.wrangler/state
-
-# Local production-shaped D1 state.
-pnpm exec wrangler d1 migrations apply img-gallery --local --persist-to "$PERSIST"
-
-# Remote production database (the path CI runs on a push to main).
-pnpm exec wrangler d1 migrations apply img-gallery --remote
-
-# Remote preview database (the path CI runs for a pull request).
-pnpm exec wrangler d1 migrations apply img-gallery-preview --env preview --remote
-```
-
-Migrations are applied by CI before each deploy. Wrangler records completed files in the
-`d1_migrations` table, so rerunning the commands is safe and applies only new migrations. The
-local command must be repeated after a fresh checkout if `.wrangler/state` has been removed.
+The deploy workflow uses `scripts/cf-db-id.mjs` with the exact deployment mode to identify the separate D1 database, then applies `cf d1 migrations apply`. For local seed/backfill parity, continue using the isolated Wrangler state commands below. Do not use the local fixture file to deploy.
 
 ## 7. Seed the gallery with demo data
 
@@ -308,7 +207,7 @@ registration and upload paths. The seven steps below are intentionally sequentia
    ```sh
    node scripts/seed-upload.mjs --base-url http://localhost:8788
    # Or, only when intentionally seeding the deployed Worker:
-   node scripts/seed-upload.mjs --base-url https://zfb-example-img-gallery.takazudomodular.com --remote
+   node scripts/seed-upload.mjs --base-url https://zfb-example-img-gallery.zudolab.dev --remote
    ```
 
    The script registers `@Takazudo` (tolerating “already exists”), logs in once, and uploads all
@@ -396,92 +295,13 @@ node scripts/backfill-blurhash.mjs --remote --d1 img-gallery --bucket img-galler
 Keep `SEED_TAKAZUDO_PASSWORD` in the shell only for this operation. Do not run the live commands
 against a preview URL unless the intent is to seed that PR's isolated database and bucket.
 
-## 8. Make the first deploy
+## 8. Deploy via the existing workflow
 
-The checked-in workflow is event-aware; there is nothing to click after the repository and
-configuration are ready.
-
-Before the UUIDs and repository secrets are configured, the same workflow still runs every local
-typecheck, test, build, invariant, and browser gate, then reports that Cloudflare deployment is
-deferred. This allows the bootstrap workflow itself to land on `main` without a guaranteed-red
-first deployment.
-
-- A **push to `main`** builds, checks, applies migrations to `img-gallery`, runs
-  `pnpm exec wrangler deploy` for production, publishes the permanent `workers.dev` URL, attaches
-  the production custom domain when its route block is active, and smoke-tests that domain.
-- A **pull request** builds, applies migrations to the separate `img-gallery-preview` database,
-  then runs `pnpm exec wrangler versions upload --env preview --preview-alias pr-<N>`. The workflow
-  posts a sticky comment with the preview URL. A PR never touches the production Worker, database,
-  or bucket.
-
-For the first infrastructure deploy, commit the two UUID replacements from section 4 while leaving
-the existing custom-domain block commented. This deploy creates the Worker and applies the schema
-without exposing an unseeded custom hostname. Review the diff, commit the UUIDs, and push through a
-pull request:
-
-```sh
-git diff -- wrangler.toml
-git add wrangler.toml
-git commit -m 'Configure Cloudflare gallery resources'
-git push
-gh run list --repo Takazudo/zfb-example-img-gallery --workflow deploy.yml --limit 5
-gh run watch <run-id> --repo Takazudo/zfb-example-img-gallery
-```
-
-Use the production `workers.dev` URL printed by the post-merge deployment to complete the remote
-seed and thumbnail backfill (and, if wanted, the deliberate BlurHash backfill) from section 7. The production smoke deliberately requires at least
-three D1-backed photo titles, so seed before activating the custom domain. Until activation, the
-configured canonical and `og:image` hostname is intentionally not the verification target.
-
-After seeding, uncomment this top-level block in `wrangler.toml` (it must remain above
-`[env.preview]`):
-
-```toml
-[[routes]]
-pattern = "zfb-example-img-gallery.takazudomodular.com"
-custom_domain = true
-```
-
-Review the route-only diff, commit it on a branch, and merge it:
-
-```sh
-git diff -- wrangler.toml
-git add wrangler.toml
-git commit -m 'Activate the gallery custom domain'
-git push
-gh run list --repo Takazudo/zfb-example-img-gallery --workflow deploy.yml --limit 5
-gh run watch <run-id> --repo Takazudo/zfb-example-img-gallery
-```
-
-To redeploy without a code change, select a completed run from the list and rerun it:
-
-```sh
-gh run rerun <run-id> --repo Takazudo/zfb-example-img-gallery
-```
+`pnpm build` produces the Worker and public assets. CI packages the result for the chosen mode with `pnpm package:cf --mode production` (or `preview`), and runs a credential-free `cf deploy --prebuilt --mode production --dry-run` before applying migrations or uploading. The main deploy uses the resulting package and runs the live smoke. A PR uploads a version on the separate preview Worker and never applies production domains.
 
 ## 9. Confirm the custom domain
 
-The production hostname is attached by `pnpm exec wrangler deploy` from the top-level
-`[[routes]]` block with `custom_domain = true`. Cloudflare creates and manages the DNS record and
-TLS certificate; there is no separate route command.
-
-Check all three invariants:
-
-1. The `[[routes]]` block is above `[env.preview]`. In TOML, every table written after
-   `[env.preview]` belongs to that environment.
-2. The API token has **Workers Routes — Edit** on the `takazudomodular.com` zone. Without it, the
-   Worker uploads and only the route step fails.
-3. `[env.preview]` keeps `routes = []`. Routes are inheritable, so omitting the explicit empty list
-   lets a PR preview claim the real production domain.
-
-While DNS and TLS are provisioning, verify the permanent workers.dev URL instead:
-
-```text
-https://zfb-example-img-gallery.<account>.workers.dev/
-```
-
-The top-level `workers_dev = true` keeps that URL available, and PR preview aliases also depend on
-the workers.dev subdomain. Once the custom hostname answers, use it as `BASE` in section 10.
+The production Worker is `zfb-example-img-gallery`. Both `zfb-example-img-gallery.zudolab.dev` (canonical) and `zfb-example-img-gallery.takazudomodular.com` (transition) are configured in the Cloudflare dashboard independently of CI. Leave the legacy alias in place until the new endpoint passes TLS and content checks. CI never modifies the mappings.
 
 ## 10. Verify the live site
 
@@ -491,7 +311,7 @@ Static Assets layer and return a correct 200 even when the Worker is broken for 
 navigation.
 
 ```sh
-BASE=https://zfb-example-img-gallery.takazudomodular.com
+BASE=https://zfb-example-img-gallery.zudolab.dev
 NAV='-H sec-fetch-mode:navigate'
 
 # Every bare collection root is listed explicitly because "/authors/*" does not match "/authors".
