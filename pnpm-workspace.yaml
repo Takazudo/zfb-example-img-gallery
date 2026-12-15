@@ -1,0 +1,15 @@
+# Settings only. This repository is one package, so there is no `packages` list.
+# pnpm 12 replaced onlyBuiltDependencies with allowBuilds. true keeps the
+# scripts this app already ran; protobufjs stayed ignored.
+allowBuilds:
+  esbuild: true
+  onnxruntime-node: true
+  protobufjs: false
+  sharp: true
+  workerd: true
+
+# pnpm 12 defaults minimumReleaseAge to 1440 minutes. Do not lower that gate.
+# '@takazudo/*' is the owner-approved scope exclusion (pnpm pattern syntax).
+# https://pnpm.io/settings#minimumreleaseageexclude
+minimumReleaseAgeExclude:
+  - '@takazudo/*'
