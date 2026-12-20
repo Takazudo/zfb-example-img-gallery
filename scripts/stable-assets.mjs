@@ -10,6 +10,34 @@ const SOURCE_MODULE = /\.(?:[cm]?[jt]sx?)$/i;
 
 function fail(message) { throw new Error(`[stable-assets] ${message}`); }
 
+// zfb 10.0.1 prefetch init constructs IntersectionObserver even when no link
+// uses the viewport strategy. A missing or throwing constructor then aborts
+// client startup, so islands never mount and the gallery manual-load fallback
+// never binds. Keep prefetch when the constructor works; otherwise return a
+// no-op observer and let the gallery controller keep its own fallback.
+const PREFETCH_VIEWPORT_OBSERVER = "function initViewportObserver(){return R||(R=new IntersectionObserver(";
+const PREFETCH_VIEWPORT_OBSERVER_GUARDED = "function initViewportObserver(){if(typeof IntersectionObserver!=\"function\")return{observe(){},unobserve(){},disconnect(){}};try{return R||(R=new IntersectionObserver(";
+const PREFETCH_VIEWPORT_OBSERVER_END = "{threshold:0}),R)}";
+const PREFETCH_VIEWPORT_OBSERVER_END_GUARDED = "{threshold:0}),R)}catch{return{observe(){},unobserve(){},disconnect(){}}}}";
+
+export function guardPrefetchViewportObserver(source) {
+  if (source.includes(PREFETCH_VIEWPORT_OBSERVER_GUARDED)) {
+    if (source.split(PREFETCH_VIEWPORT_OBSERVER_GUARDED).length !== 2) {
+      fail("prefetch viewport observer guard matched more than once");
+    }
+    return source;
+  }
+  if (!source.includes("function initViewportObserver()")) return source;
+  const starts = source.split(PREFETCH_VIEWPORT_OBSERVER).length - 1;
+  const ends = source.split(PREFETCH_VIEWPORT_OBSERVER_END).length - 1;
+  if (starts !== 1 || ends !== 1) {
+    fail("zfb 10.0.1 prefetch viewport observer shape changed; review the IntersectionObserver guard");
+  }
+  return source
+    .replace(PREFETCH_VIEWPORT_OBSERVER, PREFETCH_VIEWPORT_OBSERVER_GUARDED)
+    .replace(PREFETCH_VIEWPORT_OBSERVER_END, PREFETCH_VIEWPORT_OBSERVER_END_GUARDED);
+}
+
 function discoverExactlyOne(assetsDir, description, predicate) {
   const matches = readdirSync(assetsDir).filter(predicate).sort();
   if (matches.length !== 1) fail(`expected exactly one ${description}, found ${matches.length}: ${matches.join(", ")}`);
@@ -204,7 +232,7 @@ export function copyStableAssets(assetsDir, projectRoot = resolve(assetsDir, "..
   const htmlPlans = htmlFiles(dirname(assetsDir)).map((path) => ({ path, before: readFileSync(path, "utf8") }));
   const { entry: oldEntry, candidates } = selectSourceEntry(assetsDir, htmlPlans);
   const oldPath = join(assetsDir, oldEntry);
-  const finalizedSource = readFileSync(oldPath, "utf8");
+  const finalizedSource = guardPrefetchViewportObserver(readFileSync(oldPath, "utf8"));
   assertPortableSourceIdentifiers(finalizedSource);
   const finalizedBytes = Buffer.from(finalizedSource);
   const hash = createHash("sha256").update(finalizedBytes).digest("hex").slice(0, 8);

@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 import {
   GallerySnapshotStore,
   GALLERY_HISTORY_STATE_KEY,
@@ -51,8 +51,10 @@ function snapshot(key: string, overrides: Partial<GallerySnapshot> = {}): Galler
     nextCount: 1,
     terminal: false,
     photoIds: ["1", "2"],
-    cardsHtml: '<li data-photo-id="1"><img loading="lazy"></li><li data-photo-id="2"><img loading="lazy"></li>',
-    nextControlHtml: '<nav data-gallery-feed-next><a data-gallery-next-link="true" href="/page/3">Next</a></nav>',
+    cardsHtml:
+      '<li data-photo-id="1"><img loading="lazy"></li><li data-photo-id="2"><img loading="lazy"></li>',
+    nextControlHtml:
+      '<nav data-gallery-feed-next><a data-gallery-next-link="true" href="/page/3">Next</a></nav>',
     savedAt: 123,
     ...overrides,
   };
@@ -69,7 +71,8 @@ class MemoryStorage implements StorageLike {
   }
 
   setItem(key: string, value: string): void {
-    if (this.throwOn === "set" || (this.failIndexWrite && key === GALLERY_SNAPSHOT_INDEX_KEY)) throw new Error("quota");
+    if (this.throwOn === "set" || (this.failIndexWrite && key === GALLERY_SNAPSHOT_INDEX_KEY))
+      throw new Error("quota");
     this.values.set(key, value);
   }
 
@@ -81,26 +84,44 @@ class MemoryStorage implements StorageLike {
 
 describe("infinite gallery response invariants", () => {
   it("accepts only complete, internally consistent feed metadata", () => {
-    expect(parseFeedMetadata({
-      galleryScope: "global",
-      galleryPage: "2",
-      galleryTotalPages: "3",
-      galleryTotalItems: "49",
-      galleryPageSize: "24",
-      galleryNextUrl: "/page/3",
-      galleryNextCount: "1",
-      galleryTerminal: "false",
-    })).toEqual({ ...current, page: 2, nextUrl: "/page/3", nextCount: 1 });
-    expect(parseFeedMetadata({ ...{
-      galleryScope: "global", galleryPage: "2", galleryTotalPages: "3",
-      galleryTotalItems: "49", galleryPageSize: "24", galleryNextCount: "0",
-      galleryNextUrl: "/page/3", galleryTerminal: "false",
-    } })).toBeNull();
-    expect(parseFeedMetadata({
-      galleryScope: "global", galleryPage: "3", galleryTotalPages: "3",
-      galleryTotalItems: "49", galleryPageSize: "24", galleryNextCount: "0",
-      galleryNextUrl: "", galleryTerminal: "true",
-    })?.terminal).toBe(true);
+    expect(
+      parseFeedMetadata({
+        galleryScope: "global",
+        galleryPage: "2",
+        galleryTotalPages: "3",
+        galleryTotalItems: "49",
+        galleryPageSize: "24",
+        galleryNextUrl: "/page/3",
+        galleryNextCount: "1",
+        galleryTerminal: "false",
+      }),
+    ).toEqual({ ...current, page: 2, nextUrl: "/page/3", nextCount: 1 });
+    expect(
+      parseFeedMetadata({
+        ...{
+          galleryScope: "global",
+          galleryPage: "2",
+          galleryTotalPages: "3",
+          galleryTotalItems: "49",
+          galleryPageSize: "24",
+          galleryNextCount: "0",
+          galleryNextUrl: "/page/3",
+          galleryTerminal: "false",
+        },
+      }),
+    ).toBeNull();
+    expect(
+      parseFeedMetadata({
+        galleryScope: "global",
+        galleryPage: "3",
+        galleryTotalPages: "3",
+        galleryTotalItems: "49",
+        galleryPageSize: "24",
+        galleryNextCount: "0",
+        galleryNextUrl: "",
+        galleryTerminal: "true",
+      })?.terminal,
+    ).toBe(true);
   });
 
   it("requires the exact next page, scope, and stable collection metadata", () => {
@@ -124,31 +145,57 @@ describe("infinite gallery response invariants", () => {
     let replacedWith: unknown = null;
     const feed = {
       dataset: {
-        galleryScope: "favorites:7|viewer:7", galleryPage: "1", galleryTotalPages: "2",
-        galleryTotalItems: "25", galleryPageSize: "24", galleryNextUrl: "/favorites/page/2",
-        galleryNextCount: "1", galleryTerminal: "false",
+        galleryScope: "favorites:7|viewer:7",
+        galleryPage: "1",
+        galleryTotalPages: "2",
+        galleryTotalItems: "25",
+        galleryPageSize: "24",
+        galleryNextUrl: "/favorites/page/2",
+        galleryNextCount: "1",
+        galleryTerminal: "false",
       },
-      querySelectorAll: (selector: string) => selector === '[data-gallery-grid="true"]' ? [grid] : [],
-      replaceWith: (value: unknown) => { replacedWith = value; },
+      querySelectorAll: (selector: string) =>
+        selector === '[data-gallery-grid="true"]' ? [grid] : [],
+      replaceWith: (value: unknown) => {
+        replacedWith = value;
+      },
     };
     const incomingGrid = {};
     const incomingFeed = {
-      dataset: { ...feed.dataset, galleryTotalItems: "24", galleryTotalPages: "1", galleryNextUrl: "", galleryNextCount: "0", galleryTerminal: "true" },
-      querySelectorAll: (selector: string) => selector === '[data-gallery-grid="true"]' ? [incomingGrid] : [],
+      dataset: {
+        ...feed.dataset,
+        galleryTotalItems: "24",
+        galleryTotalPages: "1",
+        galleryNextUrl: "",
+        galleryNextCount: "0",
+        galleryTerminal: "true",
+      },
+      querySelectorAll: (selector: string) =>
+        selector === '[data-gallery-grid="true"]' ? [incomingGrid] : [],
     };
     const document = {
-      querySelectorAll: (selector: string) => selector === '[data-gallery-feed="true"]' ? [feed] : [],
+      querySelectorAll: (selector: string) =>
+        selector === '[data-gallery-feed="true"]' ? [feed] : [],
       importNode: (node: unknown) => node,
     };
     const incomingDocument = {
-      querySelectorAll: (selector: string) => selector === '[data-gallery-feed="true"]' ? [incomingFeed] : [],
+      querySelectorAll: (selector: string) =>
+        selector === '[data-gallery-feed="true"]' ? [incomingFeed] : [],
     };
-    await expect(refreshActiveGalleryFeed({
-      document: document as unknown as Document,
-      location: { href: "https://example.test/favorites", origin: "https://example.test" } as Location,
-      fetch: (async () => new Response("<html></html>", { headers: { "content-type": "text/html" } })) as typeof fetch,
-      parseHtml: () => incomingDocument as unknown as Document,
-    })).resolves.toBe(true);
+    await expect(
+      refreshActiveGalleryFeed({
+        document: document as unknown as Document,
+        location: {
+          href: "https://example.test/favorites",
+          origin: "https://example.test",
+        } as Location,
+        fetch: (async () =>
+          new Response("<html></html>", {
+            headers: { "content-type": "text/html" },
+          })) as typeof fetch,
+        parseHtml: () => incomingDocument as unknown as Document,
+      }),
+    ).resolves.toBe(true);
     expect(replacedWith).toBe(incomingFeed);
   });
 
@@ -156,33 +203,55 @@ describe("infinite gallery response invariants", () => {
     let replacedWith: unknown = null;
     const currentFeed = {
       dataset: {
-        galleryScope: "favorites:7|viewer:7", galleryPage: "1", galleryTotalPages: "1",
-        galleryTotalItems: "1", galleryPageSize: "24", galleryNextUrl: "",
-        galleryNextCount: "0", galleryTerminal: "true",
+        galleryScope: "favorites:7|viewer:7",
+        galleryPage: "1",
+        galleryTotalPages: "1",
+        galleryTotalItems: "1",
+        galleryPageSize: "24",
+        galleryNextUrl: "",
+        galleryNextCount: "0",
+        galleryTerminal: "true",
       },
-      replaceWith: (value: unknown) => { replacedWith = value; },
+      replaceWith: (value: unknown) => {
+        replacedWith = value;
+      },
     };
     const emptyFeed = {
       dataset: {
-        galleryScope: "favorites:7|viewer:7", galleryPage: "1", galleryTotalPages: "1",
-        galleryTotalItems: "0", galleryPageSize: "24", galleryNextUrl: "",
-        galleryNextCount: "0", galleryTerminal: "true",
+        galleryScope: "favorites:7|viewer:7",
+        galleryPage: "1",
+        galleryTotalPages: "1",
+        galleryTotalItems: "0",
+        galleryPageSize: "24",
+        galleryNextUrl: "",
+        galleryNextCount: "0",
+        galleryTerminal: "true",
       },
     };
     const document = {
-      querySelectorAll: (selector: string) => selector === '[data-gallery-feed="true"]' ? [currentFeed] : [],
+      querySelectorAll: (selector: string) =>
+        selector === '[data-gallery-feed="true"]' ? [currentFeed] : [],
       importNode: (node: unknown) => node,
     };
     const incomingDocument = {
-      querySelectorAll: (selector: string) => selector === '[data-gallery-feed="true"]' ? [emptyFeed] : [],
+      querySelectorAll: (selector: string) =>
+        selector === '[data-gallery-feed="true"]' ? [emptyFeed] : [],
     };
 
-    await expect(refreshActiveGalleryFeed({
-      document: document as unknown as Document,
-      location: { href: "https://example.test/favorites", origin: "https://example.test" } as Location,
-      fetch: (async () => new Response("<html></html>", { headers: { "content-type": "text/html" } })) as typeof fetch,
-      parseHtml: () => incomingDocument as unknown as Document,
-    })).resolves.toBe(true);
+    await expect(
+      refreshActiveGalleryFeed({
+        document: document as unknown as Document,
+        location: {
+          href: "https://example.test/favorites",
+          origin: "https://example.test",
+        } as Location,
+        fetch: (async () =>
+          new Response("<html></html>", {
+            headers: { "content-type": "text/html" },
+          })) as typeof fetch,
+        parseHtml: () => incomingDocument as unknown as Document,
+      }),
+    ).resolves.toBe(true);
     expect(replacedWith).toBe(emptyFeed);
   });
 
@@ -208,7 +277,9 @@ describe("infinite gallery response invariants", () => {
     let starts = 0;
     const first = flight.run(() => {
       starts += 1;
-      return new Promise<boolean>((done) => { resolve = done; });
+      return new Promise<boolean>((done) => {
+        resolve = done;
+      });
     });
     const duplicate = flight.run(async () => {
       starts += 1;
@@ -218,10 +289,12 @@ describe("infinite gallery response invariants", () => {
     expect(starts).toBe(1);
     resolve(true);
     await expect(first).resolves.toBe(true);
-    await expect(flight.run(async () => {
-      starts += 1;
-      return true;
-    })).resolves.toBe(true);
+    await expect(
+      flight.run(async () => {
+        starts += 1;
+        return true;
+      }),
+    ).resolves.toBe(true);
     expect(starts).toBe(2);
   });
 
@@ -237,9 +310,14 @@ describe("infinite gallery response invariants", () => {
       querySelector(selector: string): SnapshotElement | null {
         return selector === "img" ? new SnapshotElement() : null;
       }
-      querySelectorAll(): SnapshotElement[] { return []; }
+      querySelectorAll(): SnapshotElement[] {
+        return [];
+      }
     }
-    Object.defineProperty(globalThis, "HTMLElement", { configurable: true, value: SnapshotElement });
+    Object.defineProperty(globalThis, "HTMLElement", {
+      configurable: true,
+      value: SnapshotElement,
+    });
 
     try {
       const makeCard = (id: string): SnapshotElement => {
@@ -251,15 +329,22 @@ describe("infinite gallery response invariants", () => {
       const sourceGrid = { children: [makeCard("1"), new SnapshotElement(), makeCard("2")] };
       const sourceFeed = {
         dataset: {
-          galleryScope: "global", galleryPage: "1", galleryTotalPages: "1",
-          galleryTotalItems: "2", galleryPageSize: "24", galleryNextUrl: "",
-          galleryNextCount: "0", galleryTerminal: "true",
+          galleryScope: "global",
+          galleryPage: "1",
+          galleryTotalPages: "1",
+          galleryTotalItems: "2",
+          galleryPageSize: "24",
+          galleryNextUrl: "",
+          galleryNextCount: "0",
+          galleryTerminal: "true",
         },
-        querySelectorAll: (selector: string) => selector === '[data-gallery-grid="true"]' ? [sourceGrid] : [],
+        querySelectorAll: (selector: string) =>
+          selector === '[data-gallery-grid="true"]' ? [sourceGrid] : [],
         querySelector: () => null,
       };
       const sourceRoot = {
-        querySelectorAll: (selector: string) => selector === '[data-gallery-feed="true"]' ? [sourceFeed] : [],
+        querySelectorAll: (selector: string) =>
+          selector === '[data-gallery-feed="true"]' ? [sourceFeed] : [],
       };
       const identity = {
         version: GALLERY_SNAPSHOT_VERSION,
@@ -268,12 +353,16 @@ describe("infinite gallery response invariants", () => {
         url: "https://example.test/",
       } as const;
       const captured = captureGallerySnapshot(sourceRoot as unknown as ParentNode, identity, 123);
-      expect(captured?.cardsHtml).toBe('<li data-photo-id="1"><img></li><li data-photo-id="2"><img></li>');
+      expect(captured?.cardsHtml).toBe(
+        '<li data-photo-id="1"><img></li><li data-photo-id="2"><img></li>',
+      );
 
       const destinationGrid = {
         children: [] as SnapshotElement[],
         querySelectorAll: () => [],
-        replaceChildren(fragment: { children: SnapshotElement[] }) { this.children = [...fragment.children]; },
+        replaceChildren(fragment: { children: SnapshotElement[] }) {
+          this.children = [...fragment.children];
+        },
       };
       let serializedTextNode = false;
       const ownerDocument = {
@@ -281,7 +370,9 @@ describe("infinite gallery response invariants", () => {
           const template = {
             content: { children: [] as unknown[], firstElementChild: null },
             set innerHTML(value: string) {
-              this.content.children = [...value.matchAll(/data-photo-id="([^"]+)"/g)].map((match) => makeCard(match[1]!));
+              this.content.children = [...value.matchAll(/data-photo-id="([^"]+)"/g)].map((match) =>
+                makeCard(match[1]!),
+              );
               if (serializedTextNode) this.content.children.push({});
             },
           };
@@ -292,21 +383,28 @@ describe("infinite gallery response invariants", () => {
         dataset: { ...sourceFeed.dataset },
         ownerDocument,
         removeAttribute: () => undefined,
-        querySelectorAll: (selector: string) => selector === '[data-gallery-grid="true"]' ? [destinationGrid] : [],
+        querySelectorAll: (selector: string) =>
+          selector === '[data-gallery-grid="true"]' ? [destinationGrid] : [],
         querySelector: () => null,
       };
       const destinationRoot = {
-        querySelectorAll: (selector: string) => selector === '[data-gallery-feed="true"]' ? [destinationFeed] : [],
+        querySelectorAll: (selector: string) =>
+          selector === '[data-gallery-feed="true"]' ? [destinationFeed] : [],
       };
       expect(injectGallerySnapshot(destinationRoot as unknown as ParentNode, captured!)).toBe(true);
       expect(destinationGrid.children.map((card) => card.dataset.photoId)).toEqual(["1", "2"]);
 
       destinationGrid.children = [];
       serializedTextNode = true;
-      expect(injectGallerySnapshot(destinationRoot as unknown as ParentNode, captured!)).toBe(false);
+      expect(injectGallerySnapshot(destinationRoot as unknown as ParentNode, captured!)).toBe(
+        false,
+      );
       expect(destinationGrid.children).toEqual([]);
     } finally {
-      Object.defineProperty(globalThis, "HTMLElement", { configurable: true, value: OriginalHTMLElement });
+      Object.defineProperty(globalThis, "HTMLElement", {
+        configurable: true,
+        value: OriginalHTMLElement,
+      });
     }
   });
 });
@@ -329,11 +427,18 @@ describe("infinite gallery controller without browser-only observers", () => {
       loading = "";
       readonly attrs = new Map<string, string>();
       readonly listeners = new Map<string, Set<(event: Event) => void>>();
-      readonly animations: { keyframes: Keyframe[]; options: KeyframeAnimationOptions; cancel: () => void; cancelled: boolean }[] = [];
+      readonly animations: {
+        keyframes: Keyframe[];
+        options: KeyframeAnimationOptions;
+        cancel: () => void;
+        cancelled: boolean;
+      }[] = [];
       readonly styleValues = new Map<string, string>();
       readonly style = {
         getPropertyValue: (name: string) => this.styleValues.get(name) ?? "",
-        setProperty: (name: string, value: string) => { this.styleValues.set(name, value); },
+        setProperty: (name: string, value: string) => {
+          this.styleValues.set(name, value);
+        },
       };
       queries = new Map<string, FakeElement | null>();
       queryLists = new Map<string, FakeElement[]>();
@@ -344,7 +449,8 @@ describe("infinite gallery controller without browser-only observers", () => {
       querySelectorAll(selector: string): FakeElement[] {
         if (this.queryLists.has(selector)) return this.queryLists.get(selector) ?? [];
         const matches = (node: FakeElement): boolean => {
-          if (selector === '[data-gallery-loading-tile="true"]') return node.dataset.galleryLoadingTile === "true";
+          if (selector === '[data-gallery-loading-tile="true"]')
+            return node.dataset.galleryLoadingTile === "true";
           if (selector === "img") return node.tagName === "IMG";
           return false;
         };
@@ -363,10 +469,18 @@ describe("infinite gallery controller without browser-only observers", () => {
         listeners.add(listener);
         this.listeners.set(type, listeners);
       }
-      removeEventListener(type: string, listener: (event: Event) => void): void { this.listeners.get(type)?.delete(listener); }
-      setAttribute(name: string, value: string): void { this.attrs.set(name, value); }
-      getAttribute(name: string): string | null { return this.attrs.get(name) ?? null; }
-      hasAttribute(name: string): boolean { return this.attrs.has(name); }
+      removeEventListener(type: string, listener: (event: Event) => void): void {
+        this.listeners.get(type)?.delete(listener);
+      }
+      setAttribute(name: string, value: string): void {
+        this.attrs.set(name, value);
+      }
+      getAttribute(name: string): string | null {
+        return this.attrs.get(name) ?? null;
+      }
+      hasAttribute(name: string): boolean {
+        return this.attrs.has(name);
+      }
       removeAttribute(name: string): void {
         this.attrs.delete(name);
         if (name === "href") this.href = "";
@@ -415,7 +529,9 @@ describe("infinite gallery controller without browser-only observers", () => {
           keyframes,
           options,
           cancelled: false,
-          cancel() { this.cancelled = true; },
+          cancel() {
+            this.cancelled = true;
+          },
         };
         this.animations.push(record);
         return record as unknown as Animation;
@@ -434,12 +550,18 @@ describe("infinite gallery controller without browser-only observers", () => {
       link.href = "https://example.test/page/2";
       const status = new FakeElement();
       const control = new FakeElement();
-      control.outerHTML = '<nav data-gallery-feed-next><a data-gallery-next-link="true" href="/page/2">Next</a></nav>';
+      control.outerHTML =
+        '<nav data-gallery-feed-next><a data-gallery-next-link="true" href="/page/2">Next</a></nav>';
       const feed = new FakeElement();
       feed.dataset = {
-        galleryScope: "global", galleryPage: "1", galleryTotalPages: "3",
-        galleryTotalItems: "50", galleryPageSize: "24", galleryNextUrl: "/page/2",
-        galleryNextCount: "24", galleryTerminal: "false",
+        galleryScope: "global",
+        galleryPage: "1",
+        galleryTotalPages: "3",
+        galleryTotalItems: "50",
+        galleryPageSize: "24",
+        galleryNextUrl: "/page/2",
+        galleryNextCount: "24",
+        galleryTerminal: "false",
       };
       feed.queryLists.set('[data-gallery-grid="true"]', [grid]);
       feed.queries.set('[data-gallery-next-link="true"]', link);
@@ -451,23 +573,30 @@ describe("infinite gallery controller without browser-only observers", () => {
       let reduceMotion = false;
       let activeFeed = feed;
       const fakeDocument = {
-        querySelectorAll: (selector: string) => selector === '[data-gallery-feed="true"]' ? [activeFeed] : [],
+        querySelectorAll: (selector: string) =>
+          selector === '[data-gallery-feed="true"]' ? [activeFeed] : [],
         addEventListener: (type: string, listener: (event: Event) => void) => {
           const listeners = documentListeners.get(type) ?? new Set();
           listeners.add(listener);
           documentListeners.set(type, listeners);
         },
-        removeEventListener: (type: string, listener: (event: Event) => void) => documentListeners.get(type)?.delete(listener),
-        dispatch: (event: Event) => documentListeners.get(event.type)?.forEach((listener) => listener(event)),
+        removeEventListener: (type: string, listener: (event: Event) => void) =>
+          documentListeners.get(type)?.delete(listener),
+        dispatch: (event: Event) =>
+          documentListeners.get(event.type)?.forEach((listener) => listener(event)),
         createElement: (tagName: string) => {
           const element = new FakeElement();
           element.tagName = tagName.toUpperCase();
-          element.ownerDocument = fakeDocument as unknown as { createElement: (tagName: string) => FakeElement };
+          element.ownerDocument = fakeDocument as unknown as {
+            createElement: (tagName: string) => FakeElement;
+          };
           return element;
         },
         defaultView: { matchMedia: () => ({ matches: reduceMotion }) },
       };
-      feed.ownerDocument = fakeDocument as unknown as { createElement: (tagName: string) => FakeElement };
+      feed.ownerDocument = fakeDocument as unknown as {
+        createElement: (tagName: string) => FakeElement;
+      };
       const history = { state: null };
       let requested = "";
       let failWithResponse = false;
@@ -481,16 +610,24 @@ describe("infinite gallery controller without browser-only observers", () => {
         history: history as unknown as History,
         fetch: ((url: string | URL | Request, init?: RequestInit) => {
           requested = String(url);
-          if (succeed) return Promise.resolve(new Response("ok", {
-            status: 200,
-            headers: { "content-type": "text/html; charset=utf-8" },
-          }));
-          if (failWithResponse) return Promise.resolve(new Response("error", {
-            status: 503,
-            headers: { "content-type": "text/html" },
-          }));
+          if (succeed)
+            return Promise.resolve(
+              new Response("ok", {
+                status: 200,
+                headers: { "content-type": "text/html; charset=utf-8" },
+              }),
+            );
+          if (failWithResponse)
+            return Promise.resolve(
+              new Response("error", {
+                status: 503,
+                headers: { "content-type": "text/html" },
+              }),
+            );
           return new Promise<Response>((_resolve, reject) => {
-            init?.signal?.addEventListener("abort", () => reject(new DOMException("Aborted", "AbortError")));
+            init?.signal?.addEventListener("abort", () =>
+              reject(new DOMException("Aborted", "AbortError")),
+            );
           });
         }) as typeof fetch,
         parseHtml: () => parsedDocument as Document,
@@ -506,9 +643,16 @@ describe("infinite gallery controller without browser-only observers", () => {
       link.href = "https://example.test/wrong-page";
       let prevented = false;
       clickListener({
-        type: "click", button: 0, defaultPrevented: false,
-        metaKey: false, ctrlKey: false, shiftKey: false, altKey: false,
-        preventDefault: () => { prevented = true; },
+        type: "click",
+        button: 0,
+        defaultPrevented: false,
+        metaKey: false,
+        ctrlKey: false,
+        shiftKey: false,
+        altKey: false,
+        preventDefault: () => {
+          prevented = true;
+        },
       } as unknown as Event);
       expect(prevented).toBe(false);
       link.href = "https://example.test/page/2";
@@ -544,16 +688,22 @@ describe("infinite gallery controller without browser-only observers", () => {
       }
       const incomingFeed = new FakeElement();
       incomingFeed.dataset = {
-        galleryScope: "global", galleryPage: "2", galleryTotalPages: "3",
-        galleryTotalItems: "50", galleryPageSize: "24", galleryNextUrl: "/page/3",
-        galleryNextCount: "2", galleryTerminal: "false",
+        galleryScope: "global",
+        galleryPage: "2",
+        galleryTotalPages: "3",
+        galleryTotalItems: "50",
+        galleryPageSize: "24",
+        galleryNextUrl: "/page/3",
+        galleryNextCount: "2",
+        galleryTerminal: "false",
       };
       incomingFeed.queryLists.set('[data-gallery-grid="true"]', [incomingGrid]);
       const incomingLink = new FakeElement();
       incomingLink.attrs.set("href", "/page/3");
       incomingFeed.queries.set('[data-gallery-next-link="true"]', incomingLink);
       parsedDocument = {
-        querySelectorAll: (selector: string) => selector === '[data-gallery-feed="true"]' ? [incomingFeed] : [],
+        querySelectorAll: (selector: string) =>
+          selector === '[data-gallery-feed="true"]' ? [incomingFeed] : [],
       };
       (fakeDocument as Record<string, unknown>).createDocumentFragment = () => {
         const fragment = new FakeElement();
@@ -565,24 +715,40 @@ describe("infinite gallery controller without browser-only observers", () => {
       succeed = true;
       await expect(controller!.load("manual")).resolves.toBe(true);
       expect(grid.children.map((card) => card.dataset.photoId)).toEqual([
-        "initial", ...Array.from({ length: 23 }, (_, index) => String(index + 1)),
+        "initial",
+        ...Array.from({ length: 23 }, (_, index) => String(index + 1)),
       ]);
-      expect(grid.children.every((card) => card.querySelectorAll("img").every((image) => image.loading === "lazy"))).toBe(true);
+      expect(
+        grid.children.every((card) =>
+          card.querySelectorAll("img").every((image) => image.loading === "lazy"),
+        ),
+      ).toBe(true);
       expect(feed.dataset).toMatchObject({
-        galleryPage: "2", galleryNextUrl: "/page/3", galleryNextCount: "2", galleryTerminal: "false",
+        galleryPage: "2",
+        galleryNextUrl: "/page/3",
+        galleryNextCount: "2",
+        galleryTerminal: "false",
       });
       expect(link.textContent).toBe("Load next 2 photos");
       expect(link.href).toBe("/page/3");
       expect(status.textContent).toBe("Loaded 23 photos.");
       expect(grid.querySelectorAll('[data-gallery-loading-tile="true"]')).toHaveLength(0);
       expect(grid.children.slice(1).every((card) => card.animations.length === 1)).toBe(true);
-      expect(grid.children[1]!.animations[0]!.options).toMatchObject({ duration: 280, delay: 0, fill: "backwards" });
+      expect(grid.children[1]!.animations[0]!.options).toMatchObject({
+        duration: 280,
+        delay: 0,
+        fill: "backwards",
+      });
 
       const identity = identityFromState(syncedState, "global", "https://example.test/");
       expect(identity).not.toBeNull();
       expect(store.get(identity!.key, identity!.scope, identity!.url)?.page).toBe(2);
-      expect(store.get(identity!.key, identity!.scope, identity!.url)?.cardsHtml).not.toContain("gallery-loading-tile");
-      expect(store.get(identity!.key, identity!.scope, identity!.url)?.cardsHtml).not.toContain("animation");
+      expect(store.get(identity!.key, identity!.scope, identity!.url)?.cardsHtml).not.toContain(
+        "gallery-loading-tile",
+      );
+      expect(store.get(identity!.key, identity!.scope, identity!.url)?.cardsHtml).not.toContain(
+        "animation",
+      );
 
       const terminalGrid = new FakeElement();
       for (let id = 25; id <= 26; id += 1) {
@@ -597,13 +763,19 @@ describe("infinite gallery controller without browser-only observers", () => {
       }
       const terminalFeed = new FakeElement();
       terminalFeed.dataset = {
-        galleryScope: "global", galleryPage: "3", galleryTotalPages: "3",
-        galleryTotalItems: "50", galleryPageSize: "24", galleryNextUrl: "",
-        galleryNextCount: "0", galleryTerminal: "true",
+        galleryScope: "global",
+        galleryPage: "3",
+        galleryTotalPages: "3",
+        galleryTotalItems: "50",
+        galleryPageSize: "24",
+        galleryNextUrl: "",
+        galleryNextCount: "0",
+        galleryTerminal: "true",
       };
       terminalFeed.queryLists.set('[data-gallery-grid="true"]', [terminalGrid]);
       parsedDocument = {
-        querySelectorAll: (selector: string) => selector === '[data-gallery-feed="true"]' ? [terminalFeed] : [],
+        querySelectorAll: (selector: string) =>
+          selector === '[data-gallery-feed="true"]' ? [terminalFeed] : [],
       };
       link.href = "https://example.test/page/3";
       reduceMotion = true;
@@ -621,9 +793,14 @@ describe("infinite gallery controller without browser-only observers", () => {
       destinationGrid.children.push(destinationCard);
       const destinationFeed = new FakeElement();
       destinationFeed.dataset = {
-        galleryScope: "global", galleryPage: "1", galleryTotalPages: "2",
-        galleryTotalItems: "48", galleryPageSize: "24", galleryNextUrl: "/page/2",
-        galleryNextCount: "24", galleryTerminal: "false",
+        galleryScope: "global",
+        galleryPage: "1",
+        galleryTotalPages: "2",
+        galleryTotalItems: "48",
+        galleryPageSize: "24",
+        galleryNextUrl: "/page/2",
+        galleryNextCount: "24",
+        galleryTerminal: "false",
       };
       destinationFeed.queryLists.set('[data-gallery-grid="true"]', [destinationGrid]);
       activeFeed = destinationFeed;
@@ -641,32 +818,47 @@ describe("infinite gallery controller without browser-only observers", () => {
         const modeLink = new FakeElement();
         modeLink.href = "https://example.test/page/2";
         const modeControl = new FakeElement();
-        modeControl.outerHTML = '<nav data-gallery-feed-next><a data-gallery-next-link="true" data-gallery-next-url="/page/2" data-gallery-next-count="24" href="/page/2">Next</a></nav>';
+        modeControl.outerHTML =
+          '<nav data-gallery-feed-next><a data-gallery-next-link="true" data-gallery-next-url="/page/2" data-gallery-next-count="24" href="/page/2">Next</a></nav>';
         const modeStatus = new FakeElement();
         const modeFeed = new FakeElement();
         modeFeed.dataset = {
-          galleryScope: "global", galleryPage: "1", galleryTotalPages: "3",
-          galleryTotalItems: "50", galleryPageSize: "24", galleryNextUrl: "/page/2",
-          galleryNextCount: "24", galleryTerminal: "false",
+          galleryScope: "global",
+          galleryPage: "1",
+          galleryTotalPages: "3",
+          galleryTotalItems: "50",
+          galleryPageSize: "24",
+          galleryNextUrl: "/page/2",
+          galleryNextCount: "24",
+          galleryTerminal: "false",
         };
         modeFeed.queryLists.set('[data-gallery-grid="true"]', [modeGrid]);
         modeFeed.queries.set('[data-gallery-next-link="true"]', modeLink);
         modeFeed.queries.set("[data-gallery-feed-next]", modeControl);
         modeFeed.queries.set("[data-gallery-status]", modeStatus);
         modeFeed.append(modeGrid, modeControl, modeStatus);
-        modeFeed.ownerDocument = fakeDocument as unknown as { createElement: (tagName: string) => FakeElement };
+        modeFeed.ownerDocument = fakeDocument as unknown as {
+          createElement: (tagName: string) => FakeElement;
+        };
         activeFeed = modeFeed;
         return { modeFeed, modeGrid, modeLink, modeControl, modeStatus };
       };
       const modeStore = new GallerySnapshotStore(null);
       let modeState: unknown = null;
       const modeEnvironment = (
-        createObserver?: (callback: IntersectionObserverCallback, options: IntersectionObserverInit) => Pick<IntersectionObserver, "observe" | "disconnect">,
+        createObserver?: (
+          callback: IntersectionObserverCallback,
+          options: IntersectionObserverInit,
+        ) => Pick<IntersectionObserver, "observe" | "disconnect">,
       ) => ({
         document: fakeDocument as unknown as Document,
         location: { href: "https://example.test/", origin: "https://example.test" } as Location,
         history: { state: modeState } as unknown as History,
-        fetch: (async () => new Response("error", { status: 503, headers: { "content-type": "text/html" } })) as typeof fetch,
+        fetch: (async () =>
+          new Response("error", {
+            status: 503,
+            headers: { "content-type": "text/html" },
+          })) as typeof fetch,
         parseHtml: () => parsedDocument as Document,
         syncEntry: ((_url: string | URL, options?: { state?: unknown }) => {
           modeState = options?.state ?? null;
@@ -679,38 +871,59 @@ describe("infinite gallery controller without browser-only observers", () => {
       const baselineController = InfiniteGalleryController.mount(modeEnvironment());
       expect(baselineController?.save()).toBe(true);
       const modeIdentity = identityFromState(modeState, "global", "https://example.test/");
-      expect(modeStore.get(modeIdentity!.key, modeIdentity!.scope, modeIdentity!.url)?.nextControlHtml)
-        .toBe(baseline.modeControl.outerHTML);
+      expect(
+        modeStore.get(modeIdentity!.key, modeIdentity!.scope, modeIdentity!.url)?.nextControlHtml,
+      ).toBe(baseline.modeControl.outerHTML);
       baselineController?.destroy();
 
       const absent = makeModeFeed();
       const absentController = InfiniteGalleryController.mount(modeEnvironment());
       expect(absent.modeFeed.attrs.has("data-gallery-auto-load-active")).toBe(false);
-      expect(absent.modeGrid.querySelectorAll('[data-gallery-loading-tile="true"]')).toHaveLength(0);
+      expect(absent.modeGrid.querySelectorAll('[data-gallery-loading-tile="true"]')).toHaveLength(
+        0,
+      );
       absentController?.destroy();
 
       const constructionFailure = makeModeFeed();
-      const constructionController = InfiniteGalleryController.mount(modeEnvironment(() => { throw new Error("construction failed"); }));
+      const constructionController = InfiniteGalleryController.mount(
+        modeEnvironment(() => {
+          throw new Error("construction failed");
+        }),
+      );
       expect(constructionFailure.modeFeed.attrs.has("data-gallery-auto-load-active")).toBe(false);
-      expect(constructionFailure.modeGrid.querySelectorAll('[data-gallery-loading-tile="true"]')).toHaveLength(0);
+      expect(
+        constructionFailure.modeGrid.querySelectorAll('[data-gallery-loading-tile="true"]'),
+      ).toHaveLength(0);
       constructionController?.destroy();
 
       const observationFailure = makeModeFeed();
-      const observationController = InfiniteGalleryController.mount(modeEnvironment(() => ({
-        observe: () => { throw new Error("observation failed"); },
-        disconnect: () => undefined,
-      })));
+      const observationController = InfiniteGalleryController.mount(
+        modeEnvironment(() => ({
+          observe: () => {
+            throw new Error("observation failed");
+          },
+          disconnect: () => undefined,
+        })),
+      );
       expect(observationFailure.modeFeed.attrs.has("data-gallery-auto-load-active")).toBe(false);
-      expect(observationFailure.modeGrid.querySelectorAll('[data-gallery-loading-tile="true"]')).toHaveLength(0);
+      expect(
+        observationFailure.modeGrid.querySelectorAll('[data-gallery-loading-tile="true"]'),
+      ).toHaveLength(0);
       observationController?.destroy();
 
       const healthy = makeModeFeed();
       let observed: FakeElement | null = null;
       let disconnected = false;
-      const healthyController = InfiniteGalleryController.mount(modeEnvironment(() => ({
-        observe: (target) => { observed = target as unknown as FakeElement; },
-        disconnect: () => { disconnected = true; },
-      })));
+      const healthyController = InfiniteGalleryController.mount(
+        modeEnvironment(() => ({
+          observe: (target) => {
+            observed = target as unknown as FakeElement;
+          },
+          disconnect: () => {
+            disconnected = true;
+          },
+        })),
+      );
       const healthyTiles = healthy.modeGrid.querySelectorAll('[data-gallery-loading-tile="true"]');
       expect(healthy.modeFeed.attrs.get("data-gallery-auto-load-active")).toBe("true");
       expect(healthyTiles).toHaveLength(1);
@@ -720,20 +933,29 @@ describe("infinite gallery controller without browser-only observers", () => {
       expect(healthyTiles[0]!.attrs.get("aria-hidden")).toBe("true");
       expect(observed).toBe(healthyTiles[0]);
       expect(healthyController?.save()).toBe(true);
-      const autoHiddenSnapshot = modeStore.get(modeIdentity!.key, modeIdentity!.scope, modeIdentity!.url);
+      const autoHiddenSnapshot = modeStore.get(
+        modeIdentity!.key,
+        modeIdentity!.scope,
+        modeIdentity!.url,
+      );
       expect(autoHiddenSnapshot?.nextControlHtml).toBe(healthy.modeControl.outerHTML);
       expect(autoHiddenSnapshot?.nextControlHtml).not.toContain("hidden");
       expect(autoHiddenSnapshot?.nextControlHtml).not.toContain("aria-hidden");
       await expect(healthyController!.load("observer")).resolves.toBe(false);
       expect(healthy.modeFeed.attrs.has("data-gallery-auto-load-active")).toBe(false);
-      expect(healthy.modeGrid.querySelectorAll('[data-gallery-loading-tile="true"]')).toHaveLength(0);
+      expect(healthy.modeGrid.querySelectorAll('[data-gallery-loading-tile="true"]')).toHaveLength(
+        0,
+      );
       expect(healthy.modeStatus.textContent).toContain("Activate “Load next 24 photos” to retry");
       expect(healthy.modeFeed.children.includes(healthy.modeControl)).toBe(true);
       healthyController!.destroy();
       expect(disconnected).toBe(true);
       expect(healthy.modeFeed.attrs.has("data-gallery-auto-load-active")).toBe(false);
     } finally {
-      Object.defineProperty(globalThis, "HTMLElement", { configurable: true, value: OriginalHTMLElement });
+      Object.defineProperty(globalThis, "HTMLElement", {
+        configurable: true,
+        value: OriginalHTMLElement,
+      });
     }
   });
 });
@@ -746,9 +968,15 @@ describe("gallery entry identity and bounded snapshots", () => {
       scope: "global",
       url: "https://example.test/",
     } as const;
-    const state = stateWithGalleryIdentity({ index: 7, scrollX: 12, scrollY: 345, modal: true }, identity);
+    const state = stateWithGalleryIdentity(
+      { index: 7, scrollX: 12, scrollY: 345, modal: true },
+      identity,
+    );
     expect(state).toEqual({
-      index: 7, scrollX: 12, scrollY: 345, modal: true,
+      index: 7,
+      scrollX: 12,
+      scrollY: 345,
+      modal: true,
       [GALLERY_HISTORY_STATE_KEY]: identity,
     });
     expect(identityFromState(state, "global")).toEqual(identity);
@@ -760,13 +988,21 @@ describe("gallery entry identity and bounded snapshots", () => {
     expect(isGallerySnapshot(snapshot("gallery-12345678"), { scope: "global" })).toBe(true);
     expect(isGallerySnapshot(snapshot("gallery-12345678", { version: 1 as 2 }))).toBe(false);
     expect(isGallerySnapshot(snapshot("gallery-12345678"), { scope: "tag:1" })).toBe(false);
-    expect(isGallerySnapshot(snapshot("gallery-12345678"), { entryUrl: "https://example.test/other" })).toBe(false);
+    expect(
+      isGallerySnapshot(snapshot("gallery-12345678"), { entryUrl: "https://example.test/other" }),
+    ).toBe(false);
     expect(isGallerySnapshot(snapshot("gallery-12345678", { photoIds: ["1", "1"] }))).toBe(false);
-    expect(isGallerySnapshot(snapshot("gallery-12345678", { photoIds: [], cardsHtml: "" }))).toBe(false);
-    expect(isGallerySnapshot(snapshot("gallery-12345678", {
-      totalItems: 1,
-      photoIds: ["1", "2"],
-    }))).toBe(false);
+    expect(isGallerySnapshot(snapshot("gallery-12345678", { photoIds: [], cardsHtml: "" }))).toBe(
+      false,
+    );
+    expect(
+      isGallerySnapshot(
+        snapshot("gallery-12345678", {
+          totalItems: 1,
+          photoIds: ["1", "2"],
+        }),
+      ),
+    ).toBe(false);
     expect(isGallerySnapshot(snapshot("gallery-12345678", { terminal: true }))).toBe(false);
   });
 
@@ -776,7 +1012,8 @@ describe("gallery entry identity and bounded snapshots", () => {
       nextUrl: "",
       nextCount: 0,
       terminal: true,
-      nextControlHtml: '<nav data-gallery-feed-next><a data-gallery-next-link="true" aria-disabled="true">All photos loaded</a></nav>',
+      nextControlHtml:
+        '<nav data-gallery-feed-next><a data-gallery-next-link="true" aria-disabled="true">All photos loaded</a></nav>',
     });
     expect(isGallerySnapshot(terminal)).toBe(false);
     expect(injectGallerySnapshot({} as ParentNode, terminal)).toBe(false);
@@ -807,8 +1044,11 @@ describe("gallery entry identity and bounded snapshots", () => {
     store.set(snapshot("gallery-00000002"));
     store.set(snapshot("gallery-00000003"));
     expect(storage.values.has(`${GALLERY_SNAPSHOT_STORAGE_PREFIX}gallery-00000001`)).toBe(false);
-    expect(JSON.parse(storage.values.get(GALLERY_SNAPSHOT_INDEX_KEY) ?? "[]").map((item: { key: string }) => item.key))
-      .toEqual(["gallery-00000002", "gallery-00000003"]);
+    expect(
+      JSON.parse(storage.values.get(GALLERY_SNAPSHOT_INDEX_KEY) ?? "[]").map(
+        (item: { key: string }) => item.key,
+      ),
+    ).toEqual(["gallery-00000002", "gallery-00000003"]);
   });
 
   it("invalidates every bounded memory and session snapshot after personalized writes", () => {
@@ -826,9 +1066,18 @@ describe("gallery entry identity and bounded snapshots", () => {
 
   it("restores from session storage and rejects corrupt or mismatched fallback data", () => {
     const storage = new MemoryStorage();
-    storage.setItem(`${GALLERY_SNAPSHOT_STORAGE_PREFIX}gallery-00000001`, JSON.stringify(snapshot("gallery-00000001")));
+    storage.setItem(
+      `${GALLERY_SNAPSHOT_STORAGE_PREFIX}gallery-00000001`,
+      JSON.stringify(snapshot("gallery-00000001")),
+    );
     expect(new GallerySnapshotStore(storage).get("gallery-00000001", "global")?.page).toBe(2);
-    expect(new GallerySnapshotStore(storage).get("gallery-00000001", "global", "https://example.test/other")).toBeNull();
+    expect(
+      new GallerySnapshotStore(storage).get(
+        "gallery-00000001",
+        "global",
+        "https://example.test/other",
+      ),
+    ).toBeNull();
     expect(new GallerySnapshotStore(storage).get("gallery-00000001", "tag:1")).toBeNull();
     storage.setItem(`${GALLERY_SNAPSHOT_STORAGE_PREFIX}gallery-00000002`, "{bad json");
     expect(new GallerySnapshotStore(storage).get("gallery-00000002", "global")).toBeNull();
@@ -859,10 +1108,13 @@ describe("gallery entry identity and bounded snapshots", () => {
     const second = JSON.stringify(snapshot("gallery-00000002"));
     storage.setItem(`${GALLERY_SNAPSHOT_STORAGE_PREFIX}gallery-00000001`, first);
     storage.setItem(`${GALLERY_SNAPSHOT_STORAGE_PREFIX}gallery-00000002`, second);
-    storage.setItem(GALLERY_SNAPSHOT_INDEX_KEY, JSON.stringify([
-      { key: "gallery-00000001", bytes: 1 },
-      { key: "gallery-00000002", bytes: 1 },
-    ]));
+    storage.setItem(
+      GALLERY_SNAPSHOT_INDEX_KEY,
+      JSON.stringify([
+        { key: "gallery-00000001", bytes: 1 },
+        { key: "gallery-00000002", bytes: 1 },
+      ]),
+    );
     const perEntryBytes = utf8ByteLength(first);
     const store = new GallerySnapshotStore(storage, {
       maxEntries: 5,

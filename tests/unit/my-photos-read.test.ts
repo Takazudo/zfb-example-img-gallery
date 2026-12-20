@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 import { listUserPhotoPage } from "../../lib/db/photos";
 import type { Env } from "../../lib/env";
 
@@ -23,17 +23,19 @@ describe("user-scoped photo read model", () => {
             expect(sql).toContain("ORDER BY p.created_at DESC, p.id DESC");
             expect(params).toEqual([7, 7, 24, 0]);
             return {
-              results: [{
-                id: 12,
-                user_id: 7,
-                title: "Owner photo",
-                r2_key: "photos/12.jpg",
-                thumb_key: null,
-                width: 1200,
-                height: 800,
-                blurhash: null,
-                is_favorited: 1,
-              }] as T[],
+              results: [
+                {
+                  id: 12,
+                  user_id: 7,
+                  title: "Owner photo",
+                  r2_key: "photos/12.jpg",
+                  thumb_key: null,
+                  width: 1200,
+                  height: 800,
+                  blurhash: null,
+                  is_favorited: 1,
+                },
+              ] as T[],
             };
           },
         };

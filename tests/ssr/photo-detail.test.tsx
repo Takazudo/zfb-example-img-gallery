@@ -1,5 +1,5 @@
 import { runWithCloudflareContext } from "@takazudo/zfb-adapter-cloudflare";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import type { Env } from "../../lib/env";
 import { OG_GENERATION } from "../../lib/og";
 import PhotoDetailPage from "../../pages/photos/[id]";
@@ -25,14 +25,20 @@ const photoRow = {
   is_favorited: 0,
 };
 
-function mockEnv(row = photoRow, sessionUser?: { id: number; username: string; email: string; avatar_key: null }): Env {
+function mockEnv(
+  row = photoRow,
+  sessionUser?: { id: number; username: string; email: string; avatar_key: null },
+): Env {
   const prepare = vi.fn((sql: string) => {
     const statement = {
       bind: vi.fn(() => statement),
-      first: vi.fn(async () => sql.includes("FROM sessions") ? (sessionUser ?? null) : row),
+      first: vi.fn(async () => (sql.includes("FROM sessions") ? (sessionUser ?? null) : row)),
       all: vi.fn(async () => ({
         results: sql.includes("FROM photo_tags")
-          ? [{ id: 1, name: "landscape" }, { id: 2, name: "東京 scene" }]
+          ? [
+              { id: 1, name: "landscape" },
+              { id: 2, name: "東京 scene" },
+            ]
           : [],
       })),
     };
@@ -46,7 +52,10 @@ function invoke(env: Env, signedIn = false): Promise<Response> {
     {
       env,
       ctx: { waitUntil() {}, passThroughOnException() {} },
-      request: new Request("https://request.example/photos/42?preview=1", signedIn ? { headers: { cookie: "sid=test-session" } } : {}),
+      request: new Request(
+        "https://request.example/photos/42?preview=1",
+        signedIn ? { headers: { cookie: "sid=test-session" } } : {},
+      ),
     },
     () => PhotoDetailPage({ params: { id: "42" } }),
   );
@@ -67,10 +76,14 @@ afterEach(() => {
 
 describe("photo detail SSR", () => {
   it("renders the detail placeholder with contain fit and no pending no-JS state", async () => {
-    const html = await (await invoke(mockEnv({
-      ...photoRow,
-      blurhash: "Ub86Xpt:fQt:t:o#fQo#fQfQfQfQt:o#fQo#",
-    }))).text();
+    const html = await (
+      await invoke(
+        mockEnv({
+          ...photoRow,
+          blurhash: "Ub86Xpt:fQt:t:o#fQo#fQfQfQfQt:o#fQo#",
+        }),
+      )
+    ).text();
     expect(html).toContain('data-image-placeholder="true"');
     expect(html).toContain('data-placeholder-fit="contain"');
     expect(html).toContain("data:image/png;base64,");
@@ -105,7 +118,9 @@ describe("photo detail SSR", () => {
 
     expect(html).toMatch(/data-testid="photo-detail" class="[^"]*md:grid-cols-\[1fr_20rem\]/);
     expect(html).toMatch(/data-testid="photo-detail-media" class="[^"]*min-w-0/);
-    expect(html).toContain('data-favorite-count="true" data-photo-id="42" data-favorite-count-value="2"');
+    expect(html).toContain(
+      'data-favorite-count="true" data-photo-id="42" data-favorite-count-value="2"',
+    );
     expect(html).toContain(">2 favorites</p>");
     expect(html).toContain('data-photo-owner-actions-slot="true"');
     expect(html).toContain('href="/login?next=%2Fphotos%2F42"');
@@ -113,7 +128,9 @@ describe("photo detail SSR", () => {
 
   it("keeps viewer membership independent from the all-user favorite count", async () => {
     const viewer = { id: 9, username: "bob", email: "bob@example.com", avatar_key: null };
-    const html = await (await invoke(mockEnv({ ...photoRow, favorite_count: 2, is_favorited: 1 }, viewer), true)).text();
+    const html = await (
+      await invoke(mockEnv({ ...photoRow, favorite_count: 2, is_favorited: 1 }, viewer), true)
+    ).text();
     expect(html).toContain('aria-pressed="true"');
     expect(html).toContain('aria-label="Remove A quiet lake from favorites"');
     expect(html).toContain('fill="currentColor"');
@@ -128,7 +145,9 @@ describe("photo detail SSR", () => {
     expect(html).toContain('method="post" action="/my-photos"');
     expect(html).toContain('name="photo_id" value="42"');
     expect(html).toContain('aria-label="Delete A quiet lake"');
-    expect(html).toMatch(/data-photo-detail-actions[^>]*>[\s\S]*data-favorite-control[\s\S]*data-photo-delete-form/);
+    expect(html).toMatch(
+      /data-photo-detail-actions[^>]*>[\s\S]*data-favorite-control[\s\S]*data-photo-delete-form/,
+    );
   });
 
   it("renders the complete absolute social metadata contract", async () => {
@@ -137,11 +156,7 @@ describe("photo detail SSR", () => {
     const ogUrl = attribute(html, /<meta property="og:url"[^>]*>/, "content");
     const ogImage = attribute(html, /<meta property="og:image"[^>]*>/, "content");
     const author = attribute(html, /<meta property="article:author"[^>]*>/, "content");
-    const published = attribute(
-      html,
-      /<meta property="article:published_time"[^>]*>/,
-      "content",
-    );
+    const published = attribute(html, /<meta property="article:published_time"[^>]*>/, "content");
 
     expect(canonical).toBe("https://gallery.example/photos/42");
     expect(ogUrl).toBe(canonical);
@@ -152,7 +167,9 @@ describe("photo detail SSR", () => {
     expect(attribute(html, /<meta property="og:image:type"[^>]*>/, "content")).toBe("image/jpeg");
     expect(attribute(html, /<meta property="og:image:alt"[^>]*>/, "content")).toBe("A quiet lake");
     expect(attribute(html, /<meta property="og:type"[^>]*>/, "content")).toBe("article");
-    expect(attribute(html, /<meta name="twitter:card"[^>]*>/, "content")).toBe("summary_large_image");
+    expect(attribute(html, /<meta name="twitter:card"[^>]*>/, "content")).toBe(
+      "summary_large_image",
+    );
     expect(attribute(html, /<meta name="twitter:image"[^>]*>/, "content")).toBe(ogImage);
     expect(new Date(published ?? "invalid").toISOString()).toBe(published);
     expect(html).not.toContain("twitter:creator");
@@ -169,7 +186,9 @@ describe("photo detail SSR", () => {
 
   it("emits one parseable, script-safe ImageObject without a null thumbnail", async () => {
     const html = await (await invoke(mockEnv())).text();
-    const scripts = [...html.matchAll(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/g)];
+    const scripts = [
+      ...html.matchAll(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/g),
+    ];
     expect(scripts).toHaveLength(1);
     const body = scripts[0]?.[1];
     expect(body).not.toContain("<");

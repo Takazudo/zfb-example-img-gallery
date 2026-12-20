@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 import type { Env } from "../../lib/env";
 import {
   addFavorite,
@@ -6,11 +6,7 @@ import {
   removeFavorite,
   setFavoriteState,
 } from "../../lib/db/favorites";
-import {
-  normalizeFavoriteFlag,
-  normalizePhotoCard,
-  normalizeViewerId,
-} from "../../lib/db/photos";
+import { normalizeFavoriteFlag, normalizePhotoCard, normalizeViewerId } from "../../lib/db/photos";
 
 type Memory = {
   photoExists: boolean;
@@ -41,7 +37,9 @@ function memoryEnv(memory: Memory): Env {
             if (!memory.photoExists) return null;
             const userId = Number(params[0]);
             const favorited = memory.memberships.has(`${userId}:${memory.photoId}`);
-            const count = [...memory.memberships].filter((key) => key.endsWith(`:${memory.photoId}`)).length;
+            const count = [...memory.memberships].filter((key) =>
+              key.endsWith(`:${memory.photoId}`),
+            ).length;
             return {
               photo_id: memory.photoId,
               favorited: favorited ? 1 : 0,
@@ -79,17 +77,19 @@ describe("viewer-aware read-model normalization", () => {
   });
 
   it("projects owner identity and a normalized viewer flag without private fields", () => {
-    expect(normalizePhotoCard({
-      id: 3,
-      user_id: 8,
-      title: "Public photo",
-      r2_key: "photos/3.webp",
-      thumb_key: null,
-      width: 1200,
-      height: 800,
-      blurhash: null,
-      is_favorited: 1,
-    })).toEqual({
+    expect(
+      normalizePhotoCard({
+        id: 3,
+        user_id: 8,
+        title: "Public photo",
+        r2_key: "photos/3.webp",
+        thumb_key: null,
+        width: 1200,
+        height: 800,
+        blurhash: null,
+        is_favorited: 1,
+      }),
+    ).toEqual({
       id: 3,
       user_id: 8,
       title: "Public photo",
@@ -108,10 +108,26 @@ describe("desired-state favorite mutations", () => {
     const memory: Memory = { photoExists: true, memberships: new Set(), photoId: 9 };
     const env = memoryEnv(memory);
 
-    await expect(addFavorite(env, 7, 9)).resolves.toEqual({ photoId: 9, favorited: true, favoriteCount: 1 });
-    await expect(setFavoriteState(env, 7, 9, "favorited")).resolves.toEqual({ photoId: 9, favorited: true, favoriteCount: 1 });
-    await expect(removeFavorite(env, 7, 9)).resolves.toEqual({ photoId: 9, favorited: false, favoriteCount: 0 });
-    await expect(setFavoriteState(env, 7, 9, "unfavorited")).resolves.toEqual({ photoId: 9, favorited: false, favoriteCount: 0 });
+    await expect(addFavorite(env, 7, 9)).resolves.toEqual({
+      photoId: 9,
+      favorited: true,
+      favoriteCount: 1,
+    });
+    await expect(setFavoriteState(env, 7, 9, "favorited")).resolves.toEqual({
+      photoId: 9,
+      favorited: true,
+      favoriteCount: 1,
+    });
+    await expect(removeFavorite(env, 7, 9)).resolves.toEqual({
+      photoId: 9,
+      favorited: false,
+      favoriteCount: 0,
+    });
+    await expect(setFavoriteState(env, 7, 9, "unfavorited")).resolves.toEqual({
+      photoId: 9,
+      favorited: false,
+      favoriteCount: 0,
+    });
     expect(memory.memberships).toHaveLength(0);
   });
 

@@ -1,5 +1,5 @@
 import { renderToString } from "@takazudo/zfb/zudo-react/server";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 import { AuthForm } from "../../components/auth-form";
 
 describe("authentication form SSR contract", () => {

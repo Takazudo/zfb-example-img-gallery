@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 import { parseId, resolvePage } from "../../lib/db/photos";
 
 describe("resolvePage", () => {
@@ -15,12 +15,21 @@ describe("resolvePage", () => {
   });
 
   it("uses exactly two pages for 48 items", () => {
-    expect(resolvePage(2, 48)).toMatchObject({ page: 2, totalPages: 2, offset: 24, hasPrev: true, hasNext: false });
+    expect(resolvePage(2, 48)).toMatchObject({
+      page: 2,
+      totalPages: 2,
+      offset: 24,
+      hasPrev: true,
+      hasNext: false,
+    });
   });
 
-  it.each([undefined, "", "0", "-2", "abc", "1.5", "1e3"])("clamps hostile input %j to page 1", (raw) => {
-    expect(resolvePage(raw, 100).page).toBe(1);
-  });
+  it.each([undefined, "", "0", "-2", "abc", "1.5", "1e3"])(
+    "clamps hostile input %j to page 1",
+    (raw) => {
+      expect(resolvePage(raw, 100).page).toBe(1);
+    },
+  );
 
   it("accepts trimmed positive integer strings", () => {
     expect(resolvePage(" 3 ", 100)).toMatchObject({ page: 3, totalPages: 5, offset: 48 });

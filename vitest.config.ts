@@ -1,14 +1,24 @@
-import { cloudflareTest } from "@cloudflare/vitest-pool-workers";
-import { defineConfig } from "vitest/config";
+import { cloudflareTest } from "@cloudflare/vitest-plugin";
+import { defineConfig } from "vite-plus";
 
 export default defineConfig({
   // zudo-react JSX for the .tsx files in the `ssr` project. Island and
   // ClientRouter import the zudo-react jsx-runtime themselves.
-  esbuild: { jsx: "automatic", jsxImportSource: "@takazudo/zfb/zudo-react" },
+  oxc: { jsx: { runtime: "automatic", importSource: "@takazudo/zfb/zudo-react" } },
   ssr: {
     noExternal: ["@takazudo/zfb", "@takazudo/zfb-runtime"],
   },
   test: {
+    // Vitest v4 compatibility: preserve mock call history.
+    // Remove after tests no longer rely on calls from setup or earlier tests.
+    // https://viteplus.dev/guide/vitest-v5#remove-unneeded-compatibility-settings
+    // https://vitest.dev/guide/migration/#clearmocks-is-enabled-by-default
+    clearMocks: false,
+    // Vitest v4 compatibility: keep separate Vite servers for inline projects.
+    // Remove when plugins and config hooks can run once for shared projects.
+    // https://viteplus.dev/guide/vitest-v5#remove-unneeded-compatibility-settings
+    // https://vitest.dev/guide/migration/#inline-projects-share-the-vite-server-by-default
+    sharedViteServer: false,
     passWithNoTests: true,
     projects: [
       {

@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 import {
   normalizeTag,
   normalizeTagInput,
@@ -71,7 +71,18 @@ describe("normalizeTagInput", () => {
   it("keeps ten unique tags and reports the eleventh", () => {
     const result = normalizeTagInput("one,two,three,four,five,six,seven,eight,nine,ten,eleven");
     expect(result.tags).toHaveLength(10);
-    expect(result.tags).toEqual(["one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten"]);
+    expect(result.tags).toEqual([
+      "one",
+      "two",
+      "three",
+      "four",
+      "five",
+      "six",
+      "seven",
+      "eight",
+      "nine",
+      "ten",
+    ]);
     expect(result.rejected).toEqual(["eleven"]);
   });
 });

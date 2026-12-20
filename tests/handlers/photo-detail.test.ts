@@ -1,5 +1,5 @@
 import { runWithCloudflareContext } from "@takazudo/zfb-adapter-cloudflare";
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it, vi } from "vite-plus/test";
 import type { Env } from "../../lib/env";
 import PhotoDetailPage from "../../pages/photos/[id]";
 
@@ -7,22 +7,26 @@ function mockEnv(found: boolean) {
   const prepare = vi.fn((sql: string) => {
     const statement = {
       bind: vi.fn(() => statement),
-      first: vi.fn(async () => found ? {
-        id: 7,
-        user_id: 3,
-        title: "Found photo",
-        description: "A description.",
-        r2_key: "photos/found.webp",
-        thumb_key: null,
-        content_type: "image/webp",
-        width: 1200,
-        height: 800,
-        blurhash: null,
-        created_at: "2026-08-20 01:02:03",
-        author_id: 3,
-        author_username: "alice",
-        author_avatar_key: null,
-      } : null),
+      first: vi.fn(async () =>
+        found
+          ? {
+              id: 7,
+              user_id: 3,
+              title: "Found photo",
+              description: "A description.",
+              r2_key: "photos/found.webp",
+              thumb_key: null,
+              content_type: "image/webp",
+              width: 1200,
+              height: 800,
+              blurhash: null,
+              created_at: "2026-08-20 01:02:03",
+              author_id: 3,
+              author_username: "alice",
+              author_avatar_key: null,
+            }
+          : null,
+      ),
       all: vi.fn(async () => ({
         results: sql.includes("FROM photo_tags") ? [] : [],
       })),

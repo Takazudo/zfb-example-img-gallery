@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 import {
   hashPassword,
   normalizeEmail,
@@ -57,7 +57,9 @@ describe("auth normalisation and validation", () => {
 
   it("validates URL-safe usernames", () => {
     expect(validateUsername("ab")).toBe("Username must be 3–24 characters.");
-    expect(validateUsername("a".repeat(USERNAME_MAX + 1))).toBe("Username must be 3–24 characters.");
+    expect(validateUsername("a".repeat(USERNAME_MAX + 1))).toBe(
+      "Username must be 3–24 characters.",
+    );
     expect(validateUsername("-alice")).toContain("must start and end");
     expect(validateUsername("alice-")).toContain("must start and end");
     expect(validateUsername("alice.example")).toContain("lowercase letters");
@@ -71,8 +73,12 @@ describe("auth normalisation and validation", () => {
   });
 
   it("validates password bounds by code point", () => {
-    expect(validatePassword("a".repeat(PASSWORD_MIN - 1))).toBe("Password must be at least 8 characters.");
-    expect(validatePassword("a".repeat(PASSWORD_MAX + 1))).toBe("Password must be at most 128 characters.");
+    expect(validatePassword("a".repeat(PASSWORD_MIN - 1))).toBe(
+      "Password must be at least 8 characters.",
+    );
+    expect(validatePassword("a".repeat(PASSWORD_MAX + 1))).toBe(
+      "Password must be at most 128 characters.",
+    );
     expect(validatePassword("pässword")).toBeNull();
   });
 });

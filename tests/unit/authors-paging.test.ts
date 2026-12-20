@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 import { AUTHOR_PAGE_SIZE, authorHref, resolvePageWindow } from "../../lib/db/authors";
 
 describe("resolvePageWindow", () => {

@@ -1,5 +1,5 @@
 import { renderToString } from "@takazudo/zfb/zudo-react/server";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 import { SettingsView } from "../../pages/settings";
 
 describe("settings page SSR contract", () => {
@@ -13,7 +13,12 @@ describe("settings page SSR contract", () => {
           avatar_key: "avatars/avatar-7.png",
           created_at: "2026-08-22 00:00:00",
         }}
-        sessionUser={{ id: 7, username: "alice", email: "alice@example.com", avatar_key: "avatars/avatar-7.png" }}
+        sessionUser={{
+          id: 7,
+          username: "alice",
+          email: "alice@example.com",
+          avatar_key: "avatars/avatar-7.png",
+        }}
       />,
     );
 

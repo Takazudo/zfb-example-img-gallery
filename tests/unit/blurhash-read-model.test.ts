@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 import type { Env } from "../../lib/env";
 import { listPhotoPage } from "../../lib/db/photos";
 import { listAuthorPhotoPage, listPhotosByAuthor } from "../../lib/db/authors";
@@ -11,9 +11,15 @@ describe("collection BlurHash read model", () => {
       prepare(sql: string) {
         queries.push(sql.replace(/\s+/g, " ").trim().toLowerCase());
         const statement = {
-          bind() { return statement; },
-          async first<T>() { return { n: 0 } as T; },
-          async all<T>() { return { results: [] as T[] }; },
+          bind() {
+            return statement;
+          },
+          async first<T>() {
+            return { n: 0 } as T;
+          },
+          async all<T>() {
+            return { results: [] as T[] };
+          },
         };
         return statement;
       },

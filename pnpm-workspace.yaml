@@ -12,4 +12,11 @@ allowBuilds:
 # '@takazudo/*' is the owner-approved scope exclusion (pnpm pattern syntax).
 # https://pnpm.io/settings#minimumreleaseageexclude
 minimumReleaseAgeExclude:
-  - '@takazudo/*'
+  - "@takazudo/*"
+catalog:
+  vite: npm:@voidzero-dev/vite-plus-core@8.4.4001
+  vitest: 5.1.2
+  vite-plus: 1.11.1
+overrides:
+  vite@*: "catalog:"
+  vitest@*: "catalog:"

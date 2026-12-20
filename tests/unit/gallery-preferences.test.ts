@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it, vi } from "vite-plus/test";
 import {
   applyGalleryPreferencesToRoot,
   buildGalleryPreferencesBootstrapScript,
@@ -34,9 +34,7 @@ function createEnvironment(
   };
 }
 
-function preferences(
-  overrides: Partial<GalleryPreferences> = {},
-): GalleryPreferences {
+function preferences(overrides: Partial<GalleryPreferences> = {}): GalleryPreferences {
   return { ...DEFAULT_GALLERY_PREFERENCES, ...overrides };
 }
 
@@ -125,7 +123,12 @@ describe("gallery preference values", () => {
     const throwingGetter = Object.defineProperty(
       { version: 2, thumbRatio: "portrait", thumbWidth: "large" },
       "galleryLayout",
-      { enumerable: true, get: () => { throw new Error("hostile getter"); } },
+      {
+        enumerable: true,
+        get: () => {
+          throw new Error("hostile getter");
+        },
+      },
     );
 
     for (const invalid of [
@@ -144,8 +147,16 @@ describe("gallery preference values", () => {
       { version: 2, thumbRatio: "square", thumbWidth: "medium" },
       { ...validV2, futureField: true },
       throwingGetter,
-      new Proxy(validV2, { ownKeys: () => { throw new Error("hostile proxy"); } }),
-      new Proxy(validV2, { get: () => { throw new Error("hostile proxy getter"); } }),
+      new Proxy(validV2, {
+        ownKeys: () => {
+          throw new Error("hostile proxy");
+        },
+      }),
+      new Proxy(validV2, {
+        get: () => {
+          throw new Error("hostile proxy getter");
+        },
+      }),
     ]) {
       expect(() => parseGalleryPreferencesRecord(invalid)).not.toThrow();
       expect(parseGalleryPreferencesRecord(invalid)).toBeNull();
@@ -154,11 +165,15 @@ describe("gallery preference values", () => {
 
   it("serializes the stable canonical v2 storage record", () => {
     expect(GALLERY_PREFERENCES_VERSION).toBe(2);
-    expect(JSON.parse(serializeGalleryPreferences({
-      thumbRatio: "landscape",
-      thumbWidth: "small",
-      galleryLayout: "masonry",
-    }))).toEqual({
+    expect(
+      JSON.parse(
+        serializeGalleryPreferences({
+          thumbRatio: "landscape",
+          thumbWidth: "small",
+          galleryLayout: "masonry",
+        }),
+      ),
+    ).toEqual({
       version: 2,
       thumbRatio: "landscape",
       thumbWidth: "small",
@@ -172,11 +187,14 @@ describe("gallery preference root application and bootstrap", () => {
     const setAttribute = vi.fn();
     const removeAttribute = vi.fn();
     const root = { setAttribute, removeAttribute };
-    applyGalleryPreferencesToRoot(root as unknown as Element, preferences({
-      thumbRatio: "original",
-      thumbWidth: "large",
-      galleryLayout: "justified",
-    }));
+    applyGalleryPreferencesToRoot(
+      root as unknown as Element,
+      preferences({
+        thumbRatio: "original",
+        thumbWidth: "large",
+        galleryLayout: "justified",
+      }),
+    );
     expect(setAttribute).toHaveBeenCalledWith(THUMB_RATIO_ATTRIBUTE, "original");
     expect(setAttribute).toHaveBeenCalledWith(THUMB_WIDTH_ATTRIBUTE, "large");
     expect(setAttribute).toHaveBeenCalledWith(GALLERY_LAYOUT_ATTRIBUTE, "justified");
@@ -186,28 +204,44 @@ describe("gallery preference root application and bootstrap", () => {
       THUMB_RATIO_ATTRIBUTE,
       THUMB_WIDTH_ATTRIBUTE,
       GALLERY_LAYOUT_ATTRIBUTE,
-    ]) expect(removeAttribute).toHaveBeenCalledWith(attribute);
+    ])
+      expect(removeAttribute).toHaveBeenCalledWith(attribute);
 
     const partiallyRestricted = {
-      setAttribute: vi.fn()
+      setAttribute: vi
+        .fn()
         .mockImplementationOnce(() => {})
-        .mockImplementationOnce(() => { throw new Error("restricted"); }),
+        .mockImplementationOnce(() => {
+          throw new Error("restricted");
+        }),
       removeAttribute: vi.fn(),
     };
-    expect(() => applyGalleryPreferencesToRoot(
-      partiallyRestricted as unknown as Element,
-      preferences({ thumbRatio: "portrait", thumbWidth: "large", galleryLayout: "spotlight" }),
-    )).not.toThrow();
+    expect(() =>
+      applyGalleryPreferencesToRoot(
+        partiallyRestricted as unknown as Element,
+        preferences({ thumbRatio: "portrait", thumbWidth: "large", galleryLayout: "spotlight" }),
+      ),
+    ).not.toThrow();
     for (const attribute of [
       THUMB_RATIO_ATTRIBUTE,
       THUMB_WIDTH_ATTRIBUTE,
       GALLERY_LAYOUT_ATTRIBUTE,
-    ]) expect(partiallyRestricted.removeAttribute).toHaveBeenCalledWith(attribute);
+    ])
+      expect(partiallyRestricted.removeAttribute).toHaveBeenCalledWith(attribute);
 
-    expect(() => applyGalleryPreferencesToRoot({
-      setAttribute: () => { throw new Error("restricted"); },
-      removeAttribute: () => { throw new Error("restricted"); },
-    }, preferences())).not.toThrow();
+    expect(() =>
+      applyGalleryPreferencesToRoot(
+        {
+          setAttribute: () => {
+            throw new Error("restricted");
+          },
+          removeAttribute: () => {
+            throw new Error("restricted");
+          },
+        },
+        preferences(),
+      ),
+    ).not.toThrow();
     expect(() => applyGalleryPreferencesToRoot(null, null)).not.toThrow();
   });
 
@@ -226,7 +260,9 @@ describe("gallery preference root application and bootstrap", () => {
 
     execute(
       { documentElement: root },
-      { getItem: () => JSON.stringify({ version: 1, thumbRatio: "portrait", thumbWidth: "small" }) },
+      {
+        getItem: () => JSON.stringify({ version: 1, thumbRatio: "portrait", thumbWidth: "small" }),
+      },
     );
     expect(Object.fromEntries(attrs)).toEqual({
       [THUMB_RATIO_ATTRIBUTE]: "portrait",
@@ -236,11 +272,16 @@ describe("gallery preference root application and bootstrap", () => {
 
     execute(
       { documentElement: root },
-      { getItem: () => serializeGalleryPreferences(preferences({
-        thumbRatio: "landscape",
-        thumbWidth: "large",
-        galleryLayout: "masonry",
-      })) },
+      {
+        getItem: () =>
+          serializeGalleryPreferences(
+            preferences({
+              thumbRatio: "landscape",
+              thumbWidth: "large",
+              galleryLayout: "masonry",
+            }),
+          ),
+      },
     );
     expect(Object.fromEntries(attrs)).toEqual({
       [THUMB_RATIO_ATTRIBUTE]: "landscape",
@@ -282,10 +323,16 @@ describe("gallery preference root application and bootstrap", () => {
     }
 
     seed();
-    expect(() => execute(
-      { documentElement: root },
-      { getItem: () => { throw new Error("blocked"); } },
-    )).not.toThrow();
+    expect(() =>
+      execute(
+        { documentElement: root },
+        {
+          getItem: () => {
+            throw new Error("blocked");
+          },
+        },
+      ),
+    ).not.toThrow();
     expect(attrs.size).toBe(0);
 
     seed();
@@ -294,22 +341,28 @@ describe("gallery preference root application and bootstrap", () => {
 
     const removeAttribute = vi.fn();
     let setCalls = 0;
-    expect(() => execute({
-      documentElement: {
-        setAttribute: () => {
-          setCalls += 1;
-          if (setCalls === 2) throw new Error("restricted");
+    expect(() =>
+      execute(
+        {
+          documentElement: {
+            setAttribute: () => {
+              setCalls += 1;
+              if (setCalls === 2) throw new Error("restricted");
+            },
+            removeAttribute,
+          },
         },
-        removeAttribute,
-      },
-    }, {
-      getItem: () => serializeGalleryPreferences(preferences({ galleryLayout: "editorial" })),
-    })).not.toThrow();
+        {
+          getItem: () => serializeGalleryPreferences(preferences({ galleryLayout: "editorial" })),
+        },
+      ),
+    ).not.toThrow();
     for (const attribute of [
       THUMB_RATIO_ATTRIBUTE,
       THUMB_WIDTH_ATTRIBUTE,
       GALLERY_LAYOUT_ATTRIBUTE,
-    ]) expect(removeAttribute).toHaveBeenCalledWith(attribute);
+    ])
+      expect(removeAttribute).toHaveBeenCalledWith(attribute);
   });
 });
 
@@ -324,12 +377,15 @@ describe("gallery preference controller", () => {
       thumbWidth: "small",
       galleryLayout: "spotlight",
     });
-    const controller = createGalleryPreferencesController(createEnvironment({
-      readStoredPreferences: () => serializeGalleryPreferences(initial),
-      writeStoredPreferences: (value) => writes.push(value),
-      applyRootPreferences: (value) => roots.push(value),
-      subscribeStorageChange: () => remove,
-    }), (value) => changes.push(value));
+    const controller = createGalleryPreferencesController(
+      createEnvironment({
+        readStoredPreferences: () => serializeGalleryPreferences(initial),
+        writeStoredPreferences: (value) => writes.push(value),
+        applyRootPreferences: (value) => roots.push(value),
+        subscribeStorageChange: () => remove,
+      }),
+      (value) => changes.push(value),
+    );
 
     controller.start();
     expect(controller.getPreferences()).toEqual(initial);
@@ -365,24 +421,27 @@ describe("gallery preference controller", () => {
     let storageListener: (() => void) | undefined;
     let writes = 0;
     const roots: Array<GalleryPreferences | null> = [];
-    const controller = createGalleryPreferencesController(createEnvironment({
-      readStoredPreferences: () => legacy,
-      writeStoredPreferences: (value) => {
-        writes += 1;
-        expect(JSON.parse(value)).toEqual({
-          version: 2,
-          thumbRatio: "portrait",
-          thumbWidth: "large",
-          galleryLayout: "uniform",
-        });
-        storageListener?.();
-      },
-      applyRootPreferences: (value) => roots.push(value),
-      subscribeStorageChange: (listener) => {
-        storageListener = listener;
-        return () => {};
-      },
-    }), () => {});
+    const controller = createGalleryPreferencesController(
+      createEnvironment({
+        readStoredPreferences: () => legacy,
+        writeStoredPreferences: (value) => {
+          writes += 1;
+          expect(JSON.parse(value)).toEqual({
+            version: 2,
+            thumbRatio: "portrait",
+            thumbWidth: "large",
+            galleryLayout: "uniform",
+          });
+          storageListener?.();
+        },
+        applyRootPreferences: (value) => roots.push(value),
+        subscribeStorageChange: (listener) => {
+          storageListener = listener;
+          return () => {};
+        },
+      }),
+      () => {},
+    );
 
     controller.start();
     controller.start();
@@ -400,15 +459,21 @@ describe("gallery preference controller", () => {
 
   it("keeps migrated in-memory and root state when the canonical write fails", () => {
     const roots: Array<GalleryPreferences | null> = [];
-    const controller = createGalleryPreferencesController(createEnvironment({
-      readStoredPreferences: () => JSON.stringify({
-        version: 1,
-        thumbRatio: "landscape",
-        thumbWidth: "small",
+    const controller = createGalleryPreferencesController(
+      createEnvironment({
+        readStoredPreferences: () =>
+          JSON.stringify({
+            version: 1,
+            thumbRatio: "landscape",
+            thumbWidth: "small",
+          }),
+        writeStoredPreferences: () => {
+          throw new Error("quota");
+        },
+        applyRootPreferences: (value) => roots.push(value),
       }),
-      writeStoredPreferences: () => { throw new Error("quota"); },
-      applyRootPreferences: (value) => roots.push(value),
-    }), () => {});
+      () => {},
+    );
 
     expect(() => controller.start()).not.toThrow();
     expect(controller.getPreferences()).toEqual({
@@ -426,28 +491,33 @@ describe("gallery preference controller", () => {
     const roots: Array<GalleryPreferences | null> = [];
     const changes: GalleryPreferences[] = [];
     const writes: string[] = [];
-    const controller = createGalleryPreferencesController(createEnvironment({
-      readStoredPreferences: () => {
-        if (storageBlocked) throw new Error("blocked");
-        return stored;
-      },
-      writeStoredPreferences: (value) => writes.push(value),
-      applyRootPreferences: (value) => roots.push(value),
-      subscribeStorageChange: (listener) => {
-        storageListener = listener;
-        return () => {};
-      },
-    }), (value) => changes.push(value));
+    const controller = createGalleryPreferencesController(
+      createEnvironment({
+        readStoredPreferences: () => {
+          if (storageBlocked) throw new Error("blocked");
+          return stored;
+        },
+        writeStoredPreferences: (value) => writes.push(value),
+        applyRootPreferences: (value) => roots.push(value),
+        subscribeStorageChange: (listener) => {
+          storageListener = listener;
+          return () => {};
+        },
+      }),
+      (value) => changes.push(value),
+    );
 
     controller.start();
     expect(controller.getPreferences()).toEqual(DEFAULT_GALLERY_PREFERENCES);
     expect(roots).toEqual([null]);
 
-    stored = serializeGalleryPreferences(preferences({
-      thumbRatio: "original",
-      thumbWidth: "large",
-      galleryLayout: "editorial",
-    }));
+    stored = serializeGalleryPreferences(
+      preferences({
+        thumbRatio: "original",
+        thumbWidth: "large",
+        galleryLayout: "editorial",
+      }),
+    );
     storageListener?.();
     expect(controller.getPreferences()).toEqual({
       thumbRatio: "original",
@@ -481,13 +551,18 @@ describe("gallery preference controller", () => {
   });
 
   it("contains every restricted adapter operation without undoing immediate state", () => {
-    const restricted = () => { throw new Error("restricted"); };
-    const controller = createGalleryPreferencesController(createEnvironment({
-      readStoredPreferences: restricted,
-      writeStoredPreferences: restricted,
-      applyRootPreferences: restricted,
-      subscribeStorageChange: restricted,
-    }), () => {});
+    const restricted = () => {
+      throw new Error("restricted");
+    };
+    const controller = createGalleryPreferencesController(
+      createEnvironment({
+        readStoredPreferences: restricted,
+        writeStoredPreferences: restricted,
+        applyRootPreferences: restricted,
+        subscribeStorageChange: restricted,
+      }),
+      () => {},
+    );
     expect(() => controller.start()).not.toThrow();
     expect(controller.getPreferences()).toEqual(DEFAULT_GALLERY_PREFERENCES);
     expect(() => controller.setRatio("landscape")).not.toThrow();

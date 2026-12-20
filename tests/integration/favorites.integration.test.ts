@@ -1,7 +1,7 @@
-/// <reference types="@cloudflare/vitest-pool-workers/types" />
+/// <reference types="@cloudflare/vitest-plugin/types" />
 
 import { applyD1Migrations, env } from "cloudflare:test";
-import { afterEach, beforeAll, describe, expect, it } from "vitest";
+import { afterEach, beforeAll, describe, expect, it } from "vite-plus/test";
 import type { Env } from "../../lib/env";
 import { listAuthorPhotoPage } from "../../lib/db/authors";
 import { getPhotoDetail, listPhotoPage } from "../../lib/db/photos";

@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 import {
   MAX_BULK_DELETE,
   chunkD1Values,
@@ -57,10 +57,14 @@ class FakeDb {
         const userId = Number(params[0]);
         const ids = new Set(params.slice(1).map(Number));
         return {
-          results: this.photos.filter((photo) => photo.user_id === userId && ids.has(photo.id)) as T[],
+          results: this.photos.filter(
+            (photo) => photo.user_id === userId && ids.has(photo.id),
+          ) as T[],
         };
       },
-      run: async () => { throw new Error("purge writes must use batch"); },
+      run: async () => {
+        throw new Error("purge writes must use batch");
+      },
     };
   }
 
@@ -68,9 +72,11 @@ class FakeDb {
     const normalized = statement.sql.replace(/\s+/g, " ").trim().toLowerCase();
     const owner = Number(statement.params[0]);
     const ids = new Set(statement.params.slice(1).map(Number));
-    const ownedIds = new Set(this.photos
-      .filter((photo) => photo.user_id === owner && ids.has(photo.id))
-      .map((photo) => photo.id));
+    const ownedIds = new Set(
+      this.photos
+        .filter((photo) => photo.user_id === owner && ids.has(photo.id))
+        .map((photo) => photo.id),
+    );
     if (normalized.startsWith("delete from favorites")) {
       this.favorites = this.favorites.filter((favorite) => !ownedIds.has(favorite.photo_id));
     } else if (normalized.startsWith("delete from photo_tags")) {
@@ -109,16 +115,28 @@ describe("photo purge input contract", () => {
   });
 
   it.each([
-    { ids: [] }, { ids: [0] }, { ids: [-1] }, { ids: [1.5] },
-    { ids: [Number.MAX_SAFE_INTEGER + 1] }, { ids: [""] }, { ids: [" 1"] },
-    { ids: ["01"] }, { ids: ["1.0"] }, { ids: ["1e2"] }, { ids: [null] },
+    { ids: [] },
+    { ids: [0] },
+    { ids: [-1] },
+    { ids: [1.5] },
+    { ids: [Number.MAX_SAFE_INTEGER + 1] },
+    { ids: [""] },
+    { ids: [" 1"] },
+    { ids: ["01"] },
+    { ids: ["1.0"] },
+    { ids: ["1e2"] },
+    { ids: [null] },
   ] satisfies Array<{ ids: unknown[] }>)("rejects empty or invalid ids: $ids", ({ ids }) => {
     expect(parsePhotoIds(ids)).toEqual({ ok: false, reason: "invalid-or-unauthorized" });
   });
 
   it("accepts exactly 100 unique ids and rejects 101", () => {
-    expect(parsePhotoIds(Array.from({ length: MAX_BULK_DELETE }, (_, index) => index + 1))).toMatchObject({ ok: true });
-    expect(parsePhotoIds(Array.from({ length: MAX_BULK_DELETE + 1 }, (_, index) => index + 1))).toEqual({
+    expect(
+      parsePhotoIds(Array.from({ length: MAX_BULK_DELETE }, (_, index) => index + 1)),
+    ).toMatchObject({ ok: true });
+    expect(
+      parsePhotoIds(Array.from({ length: MAX_BULK_DELETE + 1 }, (_, index) => index + 1)),
+    ).toEqual({
       ok: false,
       reason: "invalid-or-unauthorized",
     });
@@ -132,7 +150,10 @@ describe("photo purge input contract", () => {
   });
 
   it("chunks D1 values with reserved bindings below the 100-parameter ceiling", () => {
-    const chunks = chunkD1Values(Array.from({ length: 199 }, (_, index) => index), 1);
+    const chunks = chunkD1Values(
+      Array.from({ length: 199 }, (_, index) => index),
+      1,
+    );
     expect(chunks.map((chunk) => chunk.length)).toEqual([99, 99, 1]);
     expect(chunks.flat()).toHaveLength(199);
   });
@@ -171,16 +192,21 @@ describe("purgePhotos", () => {
   it("deletes single and multi-photo children, rows, and all object classes", async () => {
     const db = new FakeDb();
     db.photos = [photo(1), photo(2, 1, false), photo(3, 2)];
-    db.favorites = [{ user_id: 2, photo_id: 1 }, { user_id: 1, photo_id: 3 }];
-    db.photoTags = [{ photo_id: 1, tag_id: 7 }, { photo_id: 2, tag_id: 8 }, { photo_id: 3, tag_id: 9 }];
+    db.favorites = [
+      { user_id: 2, photo_id: 1 },
+      { user_id: 1, photo_id: 3 },
+    ];
+    db.photoTags = [
+      { photo_id: 1, tag_id: 7 },
+      { photo_id: 2, tag_id: 8 },
+      { photo_id: 3, tag_id: 9 },
+    ];
     const bucket = new FakeBucket();
     for (const key of collectPhotoObjectKeys(db.photos)) bucket.keys.add(key);
 
-    await expect(purgePhotos(
-      { DB: db.DB, BUCKET: bucket as unknown as R2Bucket },
-      1,
-      ["1", 2, 1],
-    )).resolves.toEqual({ ok: true, deletedIds: [1, 2] });
+    await expect(
+      purgePhotos({ DB: db.DB, BUCKET: bucket as unknown as R2Bucket }, 1, ["1", 2, 1]),
+    ).resolves.toEqual({ ok: true, deletedIds: [1, 2] });
 
     expect(db.batchCalls).toBe(1);
     expect(db.photos.map(({ id }) => id)).toEqual([3]);
@@ -197,11 +223,9 @@ describe("purgePhotos", () => {
     db.photos = [photo(1), photo(3, 2)];
     const bucket = new FakeBucket();
     bucket.keys.add("photos/1.jpg");
-    await expect(purgePhotos(
-      { DB: db.DB, BUCKET: bucket as unknown as R2Bucket },
-      1,
-      ids,
-    )).resolves.toEqual({ ok: false, reason: "invalid-or-unauthorized" });
+    await expect(
+      purgePhotos({ DB: db.DB, BUCKET: bucket as unknown as R2Bucket }, 1, ids),
+    ).resolves.toEqual({ ok: false, reason: "invalid-or-unauthorized" });
     expect(bucket.batches).toEqual([]);
     expect(db.batchCalls).toBe(0);
     expect(db.photos).toHaveLength(2);
@@ -210,7 +234,13 @@ describe("purgePhotos", () => {
   it("uses safe D1 parameter chunks for exactly 100 ids", async () => {
     const db = new FakeDb();
     db.photos = Array.from({ length: 100 }, (_, index) => photo(index + 1));
-    await expect(resolveOwnedPhotos(db.DB, 1, db.photos.map(({ id }) => id))).resolves.toHaveLength(100);
+    await expect(
+      resolveOwnedPhotos(
+        db.DB,
+        1,
+        db.photos.map(({ id }) => id),
+      ),
+    ).resolves.toHaveLength(100);
     expect(db.preparedParameterCounts).toEqual([100, 2]);
   });
 
@@ -221,16 +251,16 @@ describe("purgePhotos", () => {
     for (const key of collectPhotoObjectKeys(db.photos)) bucket.keys.add(key);
     bucket.failCalls.add(1);
 
-    await expect(purgePhotos(
-      { DB: db.DB, BUCKET: bucket as unknown as R2Bucket }, 1, [1],
-    )).resolves.toEqual({ ok: false, reason: "r2-delete-failed" });
+    await expect(
+      purgePhotos({ DB: db.DB, BUCKET: bucket as unknown as R2Bucket }, 1, [1]),
+    ).resolves.toEqual({ ok: false, reason: "r2-delete-failed" });
     expect(db.batchCalls).toBe(0);
     expect(db.photos).toHaveLength(1);
 
     bucket.failCalls.clear();
-    await expect(purgePhotos(
-      { DB: db.DB, BUCKET: bucket as unknown as R2Bucket }, 1, [1],
-    )).resolves.toEqual({ ok: true, deletedIds: [1] });
+    await expect(
+      purgePhotos({ DB: db.DB, BUCKET: bucket as unknown as R2Bucket }, 1, [1]),
+    ).resolves.toEqual({ ok: true, deletedIds: [1] });
     expect(db.photos).toEqual([]);
   });
 
@@ -241,16 +271,16 @@ describe("purgePhotos", () => {
     const bucket = new FakeBucket();
     db.failBatch = true;
 
-    await expect(purgePhotos(
-      { DB: db.DB, BUCKET: bucket as unknown as R2Bucket }, 1, [1],
-    )).resolves.toEqual({ ok: false, reason: "d1-delete-failed" });
+    await expect(
+      purgePhotos({ DB: db.DB, BUCKET: bucket as unknown as R2Bucket }, 1, [1]),
+    ).resolves.toEqual({ ok: false, reason: "d1-delete-failed" });
     expect(db.photos).toHaveLength(1);
     expect(db.photoTags).toHaveLength(1);
 
     db.failBatch = false;
-    await expect(purgePhotos(
-      { DB: db.DB, BUCKET: bucket as unknown as R2Bucket }, 1, [1],
-    )).resolves.toEqual({ ok: true, deletedIds: [1] });
+    await expect(
+      purgePhotos({ DB: db.DB, BUCKET: bucket as unknown as R2Bucket }, 1, [1]),
+    ).resolves.toEqual({ ok: true, deletedIds: [1] });
     expect(db.photos).toEqual([]);
   });
 });

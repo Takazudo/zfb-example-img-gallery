@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vite-plus/test";
 
 const h = vi.hoisted(() => ({
   ctx: null as unknown as { env: unknown; request: Request },
@@ -11,15 +11,8 @@ vi.mock("@takazudo/zfb-adapter-cloudflare", () => ({
 import LoginPage from "../../pages/login";
 import LogoutPage from "../../pages/logout";
 import RegisterPage from "../../pages/register";
-import {
-  getSessionUser,
-  sqliteTimestamp,
-} from "../../lib/auth";
-import {
-  clearedSessionCookie,
-  readSessionId,
-  sessionCookie,
-} from "../../lib/cookies";
+import { getSessionUser, sqliteTimestamp } from "../../lib/auth";
+import { clearedSessionCookie, readSessionId, sessionCookie } from "../../lib/cookies";
 import type { AuthFakeEnv } from "../helpers/auth-fake-d1";
 import { createFakeEnv } from "../helpers/auth-fake-d1";
 
@@ -63,21 +56,25 @@ async function register(fields: Record<string, string>): Promise<Response> {
 describe("authentication route handlers", () => {
   it("rejects an expired session from one hour ago and sweeps the row", async () => {
     env = createFakeEnv({
-      users: [{
-        id: 1,
-        username: "expired",
-        email: "expired@example.com",
-        password_hash: "hash",
-        password_salt: "salt",
-        avatar_key: null,
-        created_at: new Date().toISOString(),
-      }],
-      sessions: [{
-        id: "expired-session",
-        user_id: 1,
-        created_at: new Date().toISOString(),
-        expires_at: sqliteTimestamp(Date.now() - 60 * 60 * 1000),
-      }],
+      users: [
+        {
+          id: 1,
+          username: "expired",
+          email: "expired@example.com",
+          password_hash: "hash",
+          password_salt: "salt",
+          avatar_key: null,
+          created_at: new Date().toISOString(),
+        },
+      ],
+      sessions: [
+        {
+          id: "expired-session",
+          user_id: 1,
+          created_at: new Date().toISOString(),
+          expires_at: sqliteTimestamp(Date.now() - 60 * 60 * 1000),
+        },
+      ],
     });
 
     const user = await getSessionUser(env, request("/", "GET", undefined, "sid=expired-session"));
@@ -86,29 +83,55 @@ describe("authentication route handlers", () => {
   });
 
   it("normalises email before uniqueness checks and storage", async () => {
-    expect((await register({ username: "alice", email: "alice@example.com", password: "password1" })).status).toBe(303);
-    const duplicate = await register({ username: "alice-two", email: " Alice@Example.COM ", password: "password1" });
+    expect(
+      (await register({ username: "alice", email: "alice@example.com", password: "password1" }))
+        .status,
+    ).toBe(303);
+    const duplicate = await register({
+      username: "alice-two",
+      email: " Alice@Example.COM ",
+      password: "password1",
+    });
     expect(duplicate.status).toBe(409);
     expect(await duplicate.text()).toContain("An account with that email already exists.");
     expect(env.users[0].email).toBe("alice@example.com");
   });
 
   it("normalises username before uniqueness checks and storage", async () => {
-    expect((await register({ username: "Takazudo", email: "one@example.com", password: "password1" })).status).toBe(303);
-    const duplicate = await register({ username: " takazudo ", email: "two@example.com", password: "password1" });
+    expect(
+      (await register({ username: "Takazudo", email: "one@example.com", password: "password1" }))
+        .status,
+    ).toBe(303);
+    const duplicate = await register({
+      username: " takazudo ",
+      email: "two@example.com",
+      password: "password1",
+    });
     expect(duplicate.status).toBe(409);
     expect(await duplicate.text()).toContain("That username is taken.");
     expect(env.users[0].username).toBe("takazudo");
   });
 
   it("enforces password minimum and maximum bounds", async () => {
-    expect((await register({ username: "short", email: "short@example.com", password: "1234567" })).status).toBe(400);
-    expect((await register({ username: "valid", email: "valid@example.com", password: "12345678" })).status).toBe(303);
-    expect((await register({ username: "long", email: "long@example.com", password: "x".repeat(129) })).status).toBe(400);
+    expect(
+      (await register({ username: "short", email: "short@example.com", password: "1234567" }))
+        .status,
+    ).toBe(400);
+    expect(
+      (await register({ username: "valid", email: "valid@example.com", password: "12345678" }))
+        .status,
+    ).toBe(303);
+    expect(
+      (await register({ username: "long", email: "long@example.com", password: "x".repeat(129) }))
+        .status,
+    ).toBe(400);
   });
 
   it("uses the same 401 response for an unknown email and a wrong password", async () => {
-    expect((await register({ username: "parity", email: "known@example.com", password: "password1" })).status).toBe(303);
+    expect(
+      (await register({ username: "parity", email: "known@example.com", password: "password1" }))
+        .status,
+    ).toBe(303);
     const unknown = await invoke(LoginPage, "/login", "POST", {
       email: "unknown@example.com",
       password: "password1",
@@ -129,17 +152,32 @@ describe("authentication route handlers", () => {
   });
 
   it("round-trips a registration session through the sid cookie", async () => {
-    const response = await register({ username: "roundtrip", email: "round@example.com", password: "password1" });
+    const response = await register({
+      username: "roundtrip",
+      email: "round@example.com",
+      password: "password1",
+    });
     const cookie = response.headers.get("set-cookie");
-    expect(cookie).toMatch(/^sid=[0-9a-f]{64}; HttpOnly; Secure; SameSite=Lax; Path=\/; Max-Age=604800$/);
-    const sessionId = readSessionId(new Request("https://example.test/", { headers: { cookie: cookie ?? "" } }));
+    expect(cookie).toMatch(
+      /^sid=[0-9a-f]{64}; HttpOnly; Secure; SameSite=Lax; Path=\/; Max-Age=604800$/,
+    );
+    const sessionId = readSessionId(
+      new Request("https://example.test/", { headers: { cookie: cookie ?? "" } }),
+    );
     expect(sessionId).toMatch(/^[0-9a-f]{64}$/);
     const user = await getSessionUser(env, request("/", "GET", undefined, cookie ?? ""));
-    expect(user).toMatchObject({ id: 1, username: "roundtrip", email: "round@example.com", avatar_key: null });
+    expect(user).toMatchObject({
+      id: 1,
+      username: "roundtrip",
+      email: "round@example.com",
+      avatar_key: null,
+    });
   });
 
   it("serialises session cookies exactly", () => {
-    expect(sessionCookie("abc")).toBe("sid=abc; HttpOnly; Secure; SameSite=Lax; Path=/; Max-Age=604800");
+    expect(sessionCookie("abc")).toBe(
+      "sid=abc; HttpOnly; Secure; SameSite=Lax; Path=/; Max-Age=604800",
+    );
     expect(clearedSessionCookie()).toBe("sid=; HttpOnly; Secure; SameSite=Lax; Path=/; Max-Age=0");
   });
 
@@ -148,22 +186,34 @@ describe("authentication route handlers", () => {
     const getResponse = await invoke(LogoutPage, "/logout", "GET");
     expect(getResponse.headers.get("allow")).toBe("POST");
 
-    const registered = await register({ username: "logout", email: "logout@example.com", password: "password1" });
+    const registered = await register({
+      username: "logout",
+      email: "logout@example.com",
+      password: "password1",
+    });
     const cookie = registered.headers.get("set-cookie") ?? "";
     expect(env.sessions).toHaveLength(1);
     const response = await invoke(LogoutPage, "/logout", "POST", undefined, cookie);
     expect(response.status).toBe(303);
     expect(response.headers.get("location")).toBe("/");
-    expect(response.headers.get("set-cookie")).toBe("sid=; HttpOnly; Secure; SameSite=Lax; Path=/; Max-Age=0");
+    expect(response.headers.get("set-cookie")).toBe(
+      "sid=; HttpOnly; Secure; SameSite=Lax; Path=/; Max-Age=0",
+    );
     expect(env.sessions).toHaveLength(0);
 
     const noSession = await invoke(LogoutPage, "/logout", "POST");
     expect(noSession.status).toBe(303);
-    expect(noSession.headers.get("set-cookie")).toBe("sid=; HttpOnly; Secure; SameSite=Lax; Path=/; Max-Age=0");
+    expect(noSession.headers.get("set-cookie")).toBe(
+      "sid=; HttpOnly; Secure; SameSite=Lax; Path=/; Max-Age=0",
+    );
   });
 
   it("redirects signed-in GET requests away from register and login", async () => {
-    const registered = await register({ username: "signedin", email: "signedin@example.com", password: "password1" });
+    const registered = await register({
+      username: "signedin",
+      email: "signedin@example.com",
+      password: "password1",
+    });
     const cookie = registered.headers.get("set-cookie") ?? "";
     const registerResponse = await invoke(RegisterPage, "/register", "GET", undefined, cookie);
     const loginResponse = await invoke(LoginPage, "/login", "GET", undefined, cookie);
@@ -186,7 +236,11 @@ describe("authentication route handlers", () => {
     expect(invalid.status).toBe(400);
     expect(await invalid.text()).toContain('name="next" value="/favorites/page/2"');
 
-    const registered = await register({ username: "next-user", email: "next@example.com", password: "password1" });
+    const registered = await register({
+      username: "next-user",
+      email: "next@example.com",
+      password: "password1",
+    });
     expect(registered.status).toBe(303);
     const response = await invoke(LoginPage, "/login", "POST", {
       email: "next@example.com",

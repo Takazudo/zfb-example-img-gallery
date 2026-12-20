@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it, vi } from "vite-plus/test";
 import {
   FAVORITE_FAILURE_MESSAGE,
   FAVORITE_SUCCESS_MESSAGE,
@@ -13,7 +13,8 @@ class FakeClassList {
   readonly values = new Set<string>();
   toggle(name: string, force?: boolean): boolean {
     const enabled = force ?? !this.values.has(name);
-    if (enabled) this.values.add(name); else this.values.delete(name);
+    if (enabled) this.values.add(name);
+    else this.values.delete(name);
     return enabled;
   }
 }
@@ -33,13 +34,22 @@ class FakeElement {
     if (selector === "form") return this.tagName === "FORM";
     return false;
   }
-  querySelector<T>(selector: string): T | null { return (this.queries.get(selector) ?? null) as T | null; }
-  querySelectorAll<T>(selector: string): T[] { return (this.queryLists.get(selector) ?? []) as T[]; }
-  setAttribute(name: string, value: string): void { this.attributes.set(name, value); }
-  getAttribute(name: string): string | null { return this.attributes.get(name) ?? null; }
+  querySelector<T>(selector: string): T | null {
+    return (this.queries.get(selector) ?? null) as T | null;
+  }
+  querySelectorAll<T>(selector: string): T[] {
+    return (this.queryLists.get(selector) ?? []) as T[];
+  }
+  setAttribute(name: string, value: string): void {
+    this.attributes.set(name, value);
+  }
+  getAttribute(name: string): string | null {
+    return this.attributes.get(name) ?? null;
+  }
   toggleAttribute(name: string, force?: boolean): boolean {
     const enabled = force ?? !this.attributes.has(name);
-    if (enabled) this.attributes.set(name, ""); else this.attributes.delete(name);
+    if (enabled) this.attributes.set(name, "");
+    else this.attributes.delete(name);
     return enabled;
   }
 }
@@ -47,12 +57,23 @@ class FakeElement {
 function control(photoId: number, favorited = false) {
   const form = new FakeElement();
   form.tagName = "FORM";
-  form.dataset = { favoriteForm: "true", favoriteControl: "true", photoId: String(photoId), favoriteState: favorited ? "favorited" : "unfavorited" };
-  const id = new FakeElement(); id.value = String(photoId);
-  const state = new FakeElement(); state.value = favorited ? "unfavorited" : "favorited";
+  form.dataset = {
+    favoriteForm: "true",
+    favoriteControl: "true",
+    photoId: String(photoId),
+    favoriteState: favorited ? "favorited" : "unfavorited",
+  };
+  const id = new FakeElement();
+  id.value = String(photoId);
+  const state = new FakeElement();
+  state.value = favorited ? "unfavorited" : "favorited";
   const button = new FakeElement();
-  button.setAttribute("aria-label", `${favorited ? "Remove" : "Add"} Photo ${favorited ? "from" : "to"} favorites`);
-  const path = new FakeElement(); path.setAttribute("fill", favorited ? "currentColor" : "none");
+  button.setAttribute(
+    "aria-label",
+    `${favorited ? "Remove" : "Add"} Photo ${favorited ? "from" : "to"} favorites`,
+  );
+  const path = new FakeElement();
+  path.setAttribute("fill", favorited ? "currentColor" : "none");
   form.queries.set('input[name="photoId"]', id);
   form.queries.set('input[name="state"]', state);
   form.queries.set('button[type="submit"]', button);
@@ -61,12 +82,14 @@ function control(photoId: number, favorited = false) {
   return { form, state, button, path };
 }
 
-function harness(options: {
-  favoritesFeed?: boolean;
-  response?: Response | Promise<Response>;
-  refreshSuccess?: boolean;
-  refreshReject?: boolean;
-} = {}) {
+function harness(
+  options: {
+    favoritesFeed?: boolean;
+    response?: Response | Promise<Response>;
+    refreshSuccess?: boolean;
+    refreshReject?: boolean;
+  } = {},
+) {
   const controls = [control(7), control(7)];
   const count = new FakeElement();
   count.dataset = { favoriteCount: "true", photoId: "7", favoriteCountValue: "2" };
@@ -85,7 +108,9 @@ function harness(options: {
       if (selector.startsWith("[data-favorite-count]")) return [count];
       return [];
     },
-    querySelector(selector: string) { return selector === '[data-gallery-feed="true"]' ? feed : null; },
+    querySelector(selector: string) {
+      return selector === '[data-gallery-feed="true"]' ? feed : null;
+    },
   } as unknown as Document;
   const toast = new FakeElement();
   const timerCallbacks: Array<() => void> = [];
@@ -94,16 +119,23 @@ function harness(options: {
     if (options.refreshReject) throw new Error("refresh failed after mutation");
     return options.refreshSuccess ?? true;
   });
-  const fetchMock = vi.fn(async () => options.response ?? new Response(JSON.stringify({ photoId: 7, favorited: true, favoriteCount: 3 }), {
-    status: 200,
-    headers: { "content-type": "application/json" },
-  }));
+  const fetchMock = vi.fn(
+    async () =>
+      options.response ??
+      new Response(JSON.stringify({ photoId: 7, favorited: true, favoriteCount: 3 }), {
+        status: 200,
+        headers: { "content-type": "application/json" },
+      }),
+  );
   const controller = new FavoriteController({
     document,
     fetch: fetchMock as typeof fetch,
     snapshotStore: { invalidateAll },
     toast: toast as unknown as HTMLElement,
-    setTimer: ((callback: () => void) => { timerCallbacks.push(callback); return timerCallbacks.length; }) as typeof setTimeout,
+    setTimer: ((callback: () => void) => {
+      timerCallbacks.push(callback);
+      return timerCallbacks.length;
+    }) as typeof setTimeout,
     clearTimer: vi.fn() as unknown as typeof clearTimeout,
     refreshFavoritesFeed,
   });
@@ -114,14 +146,32 @@ function harness(options: {
       stopImmediatePropagation: vi.fn(),
     } as unknown as Event;
     listeners.get("submit")!.listener(event);
-    return event as Event & { preventDefault: ReturnType<typeof vi.fn>; stopImmediatePropagation: ReturnType<typeof vi.fn> };
+    return event as Event & {
+      preventDefault: ReturnType<typeof vi.fn>;
+      stopImmediatePropagation: ReturnType<typeof vi.fn>;
+    };
   };
-  return { controller, controls, count, toast, timerCallbacks, invalidateAll, refreshFavoritesFeed, fetchMock, listeners, submit };
+  return {
+    controller,
+    controls,
+    count,
+    toast,
+    timerCallbacks,
+    invalidateAll,
+    refreshFavoritesFeed,
+    fetchMock,
+    listeners,
+    submit,
+  };
 }
 
 describe("favorite controller", () => {
   it("parses only authoritative DTOs and pluralizes counts", () => {
-    expect(parseFavoriteResult({ photoId: 7, favorited: true, favoriteCount: 2 }, 7)).toEqual({ photoId: 7, favorited: true, favoriteCount: 2 });
+    expect(parseFavoriteResult({ photoId: 7, favorited: true, favoriteCount: 2 }, 7)).toEqual({
+      photoId: 7,
+      favorited: true,
+      favoriteCount: 2,
+    });
     expect(parseFavoriteResult({ photoId: 8, favorited: true, favoriteCount: 2 }, 7)).toBeNull();
     expect(parseFavoriteResult({ photoId: 7, favorited: true, favoriteCount: -1 }, 7)).toBeNull();
     expect(favoriteCountLabel(1)).toBe("1 favorite");
@@ -130,7 +180,9 @@ describe("favorite controller", () => {
 
   it("intercepts in capture phase, suppresses duplicate writes, and synchronizes initial and appended controls", async () => {
     let resolve!: (response: Response) => void;
-    const pending = new Promise<Response>((done) => { resolve = done; });
+    const pending = new Promise<Response>((done) => {
+      resolve = done;
+    });
     const h = harness({ response: pending });
     expect(h.listeners.get("submit")?.capture).toBe(true);
     const first = h.submit();
@@ -140,7 +192,11 @@ describe("favorite controller", () => {
     expect(duplicate.preventDefault).toHaveBeenCalledOnce();
     expect(h.fetchMock).toHaveBeenCalledOnce();
     expect(h.controller.pendingCount).toBe(1);
-    resolve(new Response(JSON.stringify({ photoId: 7, favorited: true, favoriteCount: 3 }), { status: 200 }));
+    resolve(
+      new Response(JSON.stringify({ photoId: 7, favorited: true, favoriteCount: 3 }), {
+        status: 200,
+      }),
+    );
     await h.controller.settled();
     for (const item of h.controls) {
       expect(item.form.dataset.favoriteState).toBe("favorited");
@@ -173,7 +229,9 @@ describe("favorite controller", () => {
   it("refreshes an active Favorites feed after authoritative removal", async () => {
     const h = harness({
       favoritesFeed: true,
-      response: new Response(JSON.stringify({ photoId: 7, favorited: false, favoriteCount: 1 }), { status: 200 }),
+      response: new Response(JSON.stringify({ photoId: 7, favorited: false, favoriteCount: 1 }), {
+        status: 200,
+      }),
     });
     h.controls.forEach((item) => {
       item.form.dataset.favoriteState = "favorited";
@@ -190,7 +248,9 @@ describe("favorite controller", () => {
     const h = harness({
       favoritesFeed: true,
       refreshSuccess: false,
-      response: new Response(JSON.stringify({ photoId: 7, favorited: false, favoriteCount: 1 }), { status: 200 }),
+      response: new Response(JSON.stringify({ photoId: 7, favorited: false, favoriteCount: 1 }), {
+        status: 200,
+      }),
     });
     h.controls[0]!.state.value = "unfavorited";
     h.submit();
@@ -203,7 +263,9 @@ describe("favorite controller", () => {
     const h = harness({
       favoritesFeed: true,
       refreshReject: true,
-      response: new Response(JSON.stringify({ photoId: 7, favorited: false, favoriteCount: 1 }), { status: 200 }),
+      response: new Response(JSON.stringify({ photoId: 7, favorited: false, favoriteCount: 1 }), {
+        status: 200,
+      }),
     });
     h.controls[0]!.state.value = "unfavorited";
     h.submit();

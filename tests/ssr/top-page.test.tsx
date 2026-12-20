@@ -1,5 +1,5 @@
 import { renderToString } from "@takazudo/zfb/zudo-react/server";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 
 const mocks = vi.hoisted(() => ({
   context: {
@@ -43,8 +43,22 @@ function photo(id: number, overrides: Partial<PhotoItem> = {}): PhotoItem {
   };
 }
 
-function page(items: PhotoItem[], totalItems: number, pageNumber = 1, totalPages = Math.max(1, Math.ceil(totalItems / 24))) {
-  return { items, page: pageNumber, pageSize: 24, totalItems, totalPages, offset: (pageNumber - 1) * 24, hasPrev: pageNumber > 1, hasNext: pageNumber < totalPages };
+function page(
+  items: PhotoItem[],
+  totalItems: number,
+  pageNumber = 1,
+  totalPages = Math.max(1, Math.ceil(totalItems / 24)),
+) {
+  return {
+    items,
+    page: pageNumber,
+    pageSize: 24,
+    totalItems,
+    totalPages,
+    offset: (pageNumber - 1) * 24,
+    hasPrev: pageNumber > 1,
+    hasNext: pageNumber < totalPages,
+  };
 }
 
 const configuredGlobal = globalThis as { __zfb?: { site?: string } };
@@ -73,7 +87,12 @@ describe("top page SSR", () => {
   });
 
   it("uses the signed-in upload next step for an empty gallery", async () => {
-    mocks.getSessionUser.mockResolvedValue({ id: 7, username: "alice", email: "alice@example.com", avatar_key: null });
+    mocks.getSessionUser.mockResolvedValue({
+      id: 7,
+      username: "alice",
+      email: "alice@example.com",
+      avatar_key: null,
+    });
 
     const html = renderToString(await TopPage());
 
@@ -85,31 +104,33 @@ describe("top page SSR", () => {
   it.each([
     [24, 1, false],
     [25, 2, true],
-  ])("renders %i photos as %i page(s) and exposes only the next feed link when needed", async (totalItems, totalPages, hasNext) => {
-    mocks.listPhotoPage.mockResolvedValue(page([photo(1)], totalItems, 1, totalPages));
+  ])(
+    "renders %i photos as %i page(s) and exposes only the next feed link when needed",
+    async (totalItems, totalPages, hasNext) => {
+      mocks.listPhotoPage.mockResolvedValue(page([photo(1)], totalItems, 1, totalPages));
 
-    const html = renderToString(await TopPage());
+      const html = renderToString(await TopPage());
 
-    expect(html).toContain('data-testid="photo-grid"');
-    expect(html.includes('data-gallery-next-link="true"')).toBe(hasNext);
-    expect(html).not.toContain('aria-label="Pagination"');
-    if (hasNext) {
-      expect(html).toContain('data-gallery-scope="global|viewer:anonymous"');
-      expect(html).toContain('data-gallery-page="1"');
-      expect(html).toContain(`data-gallery-total-pages="${totalPages}"`);
-      expect(html).toContain(`data-gallery-total-items="${totalItems}"`);
-      expect(html).toContain('data-gallery-page-size="24"');
-      expect(html).toContain('data-gallery-next-url="/page/2"');
-      expect(html).toContain('data-gallery-next-count="1"');
-      expect(html).toContain(">Load next 1 photos</a>");
-    }
-  });
+      expect(html).toContain('data-testid="photo-grid"');
+      expect(html.includes('data-gallery-next-link="true"')).toBe(hasNext);
+      expect(html).not.toContain('aria-label="Pagination"');
+      if (hasNext) {
+        expect(html).toContain('data-gallery-scope="global|viewer:anonymous"');
+        expect(html).toContain('data-gallery-page="1"');
+        expect(html).toContain(`data-gallery-total-pages="${totalPages}"`);
+        expect(html).toContain(`data-gallery-total-items="${totalItems}"`);
+        expect(html).toContain('data-gallery-page-size="24"');
+        expect(html).toContain('data-gallery-next-url="/page/2"');
+        expect(html).toContain('data-gallery-next-count="1"');
+        expect(html).toContain(">Load next 1 photos</a>");
+      }
+    },
+  );
 
   it("uses thumbnails with original dimensions and makes only the first tile eager", async () => {
-    mocks.listPhotoPage.mockResolvedValue(page([
-      photo(1),
-      photo(2, { thumb_key: null, width: 900, height: 1400 }),
-    ], 2));
+    mocks.listPhotoPage.mockResolvedValue(
+      page([photo(1), photo(2, { thumb_key: null, width: 900, height: 1400 })], 2),
+    );
 
     const html = renderToString(await TopPage());
 
@@ -154,15 +175,18 @@ describe("dynamic top page SSR", () => {
     expect(html).not.toContain('href="https://foreign.example/page/999"');
   });
 
-  it.each(["abc", "-3"])('renders malformed segment %j as page 1 with the root canonical', async (raw) => {
-    mocks.context.request = new Request(`https://foreign.example/page/${raw}`);
-    mocks.listPhotoPage.mockResolvedValue(page([photo(1)], 1, 1, 1));
+  it.each(["abc", "-3"])(
+    "renders malformed segment %j as page 1 with the root canonical",
+    async (raw) => {
+      mocks.context.request = new Request(`https://foreign.example/page/${raw}`);
+      mocks.listPhotoPage.mockResolvedValue(page([photo(1)], 1, 1, 1));
 
-    const html = renderToString(await PhotoGridPage({ params: { page: raw } }));
+      const html = renderToString(await PhotoGridPage({ params: { page: raw } }));
 
-    expect(html).toContain("Photo 1");
-    expect(html).toContain('href="https://canonical.example/"');
-    expect(html).not.toContain(`/page/${raw}`);
-    expect(html).toContain('data-gallery-page="1"');
-  });
+      expect(html).toContain("Photo 1");
+      expect(html).toContain('href="https://canonical.example/"');
+      expect(html).not.toContain(`/page/${raw}`);
+      expect(html).toContain('data-gallery-page="1"');
+    },
+  );
 });

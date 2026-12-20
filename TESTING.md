@@ -28,7 +28,7 @@ The fresh-state D1 contract applies `migrations/0001_init.sql` and then
 two-user count/membership and deletion-cascade seams:
 
 ```sh
-pnpm exec vitest run --project integration tests/integration/favorites.integration.test.ts tests/integration/photo-purge.integration.test.ts
+pnpm exec vp test run --project integration tests/integration/favorites.integration.test.ts tests/integration/photo-purge.integration.test.ts
 ```
 
 ### Legacy BlurHash backfill
@@ -41,7 +41,7 @@ mutation, conditional versus forced SQL, partial retries, and an idempotent seco
 focused check with:
 
 ```sh
-pnpm exec vitest run --project unit tests/unit/backfill-blurhash.test.ts
+pnpm exec vp test run --project unit tests/unit/backfill-blurhash.test.ts
 ```
 
 The test suite does not invoke Wrangler against a remote account, deploy, or mutate production.
@@ -133,7 +133,7 @@ build because the Workers Vitest project loads `dist/_worker.js`:
 
 ```sh
 pnpm build
-pnpm exec vitest run --project integration
+pnpm exec vp test run --project integration
 ```
 
 The focused browser additions are in `e2e/blurhash.spec.ts`. The manager should
@@ -194,7 +194,7 @@ Automated agents working in this repository must follow these rules:
 
    ```sh
    pnpm exec tsc --noEmit
-   pnpm exec vitest run --project unit --project ssr --project handlers
+   pnpm exec vp test run --project unit --project ssr --project handlers
    ```
 
 2. **Do not launch a browser from a parallel worker.** Several agents may run concurrently; simultaneous browser boots thrash the machine. Heavy end-to-end verification, the full suite, and long builds belong to the integration pass and CI, never to a per-topic worker.

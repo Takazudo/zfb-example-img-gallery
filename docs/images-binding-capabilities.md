@@ -6,7 +6,7 @@ binding through a temporary Worker, not Miniflare's low-fidelity local implement
 ## Probe conditions
 
 - Date: 2026-08-25 (the remote preview log timestamps are 2026-08-24 UTC).
-- Wrangler: `4.85.0`, the version pinned in `package.json`.
+- Wrangler: `4.85.0`, the version pinned when this probe ran. The current `package.json` pin is `4.176.0`.
 - Binding: `env.IMAGES`, account `367c7f51801e1f537030f93d5a5e6008`.
 - Remote command: `pnpm exec wrangler dev --remote --config probe-wrangler.toml --port 8799 --ip 127.0.0.1`.
 - Lifecycle bound by `timeout --signal=INT --kill-after=15s 150s node probe-orchestrator.mjs`;

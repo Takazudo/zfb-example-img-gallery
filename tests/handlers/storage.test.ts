@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it, vi } from "vite-plus/test";
 import { encode as encodePng } from "fast-png";
 import sharp from "sharp";
 import type { Env } from "../../lib/env";
@@ -13,7 +13,11 @@ function buffer(bytes: Uint8Array): ArrayBuffer {
   return bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength) as ArrayBuffer;
 }
 
-function imagesBinding(output: Uint8Array, order: string[], inputBytes: Uint8Array[]): ImagesBinding {
+function imagesBinding(
+  output: Uint8Array,
+  order: string[],
+  inputBytes: Uint8Array[],
+): ImagesBinding {
   const transformer = {
     transform(options: ImageTransform) {
       expect(options).toEqual({ fit: "scale-down", width: 32, height: 32 });
@@ -31,7 +35,9 @@ function imagesBinding(output: Uint8Array, order: string[], inputBytes: Uint8Arr
   } as ImageTransformer;
   return Object.assign(Object.create(null), {
     input(stream: ReadableStream<Uint8Array>) {
-      void new Response(stream).arrayBuffer().then((value) => inputBytes.push(new Uint8Array(value)));
+      void new Response(stream)
+        .arrayBuffer()
+        .then((value) => inputBytes.push(new Uint8Array(value)));
       return transformer;
     },
   }) as ImagesBinding;
@@ -40,16 +46,30 @@ function imagesBinding(output: Uint8Array, order: string[], inputBytes: Uint8Arr
 describe("validateAndStore", () => {
   it.each([
     ["empty", new Uint8Array(), { ok: false, reason: "empty" }],
-    ["too large", new Uint8Array(MAX_UPLOAD_BYTES + 1), {
-      ok: false, reason: "too-large", size: MAX_UPLOAD_BYTES + 1, limit: MAX_UPLOAD_BYTES,
-    }],
+    [
+      "too large",
+      new Uint8Array(MAX_UPLOAD_BYTES + 1),
+      {
+        ok: false,
+        reason: "too-large",
+        size: MAX_UPLOAD_BYTES + 1,
+        limit: MAX_UPLOAD_BYTES,
+      },
+    ],
     ["unsupported", new TextEncoder().encode("hello"), { ok: false, reason: "unsupported-type" }],
-    ["undecodable", new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), {
-      ok: false, reason: "undecodable",
-    }],
+    [
+      "undecodable",
+      new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]),
+      {
+        ok: false,
+        reason: "undecodable",
+      },
+    ],
   ])("rejects %s bytes without writing", async (_name, bytes, expected) => {
     const bucket = createMockR2();
-    expect(await validateAndStore(envWith(bucket), buffer(bytes), { prefix: "photos" })).toEqual(expected);
+    expect(await validateAndStore(envWith(bucket), buffer(bytes), { prefix: "photos" })).toEqual(
+      expected,
+    );
     expect(bucket._store.size).toBe(0);
   });
 
@@ -59,8 +79,12 @@ describe("validateAndStore", () => {
     const result = await validateAndStore(envWith(bucket), buffer(bytes), { prefix: "photos" });
 
     expect(result).toMatchObject({
-      ok: true, contentType: "image/webp", ext: "webp", size: bytes.byteLength,
-      width: 1920, height: 1080,
+      ok: true,
+      contentType: "image/webp",
+      ext: "webp",
+      size: bytes.byteLength,
+      width: 1920,
+      height: 1080,
     });
     expect(result.ok && result.key).toMatch(/^photos\/[0-9a-f-]{36}\.webp$/);
     expect(bucket._store.size).toBe(1);
@@ -69,7 +93,9 @@ describe("validateAndStore", () => {
 
   it("stores an avatar PNG under the avatar prefix", async () => {
     const bucket = createMockR2();
-    const result = await validateAndStore(envWith(bucket), buffer(pngFixture(128, 256)), { prefix: "avatars" });
+    const result = await validateAndStore(envWith(bucket), buffer(pngFixture(128, 256)), {
+      prefix: "avatars",
+    });
     expect(result.ok && result.key).toMatch(/^avatars\/[0-9a-f-]{36}\.png$/);
     expect(bucket._store.size).toBe(1);
   });
@@ -86,7 +112,10 @@ describe("validateAndStore", () => {
     });
     const originalNodeBuffer = await sharp({
       create: { width: 3, height: 5, channels: 3, background: { r: 20, g: 40, b: 60 } },
-    }).jpeg().withMetadata({ orientation: 6 }).toBuffer();
+    })
+      .jpeg()
+      .withMetadata({ orientation: 6 })
+      .toBuffer();
     const original = new Uint8Array(originalNodeBuffer);
     const bucket = createMockR2();
     const originalPut = bucket.put.bind(bucket);
@@ -115,7 +144,9 @@ describe("validateAndStore", () => {
     const env = {
       BUCKET: bucket,
       IMAGES: Object.assign(Object.create(null), {
-        input: () => { throw new Error("binding unavailable"); },
+        input: () => {
+          throw new Error("binding unavailable");
+        },
       }) as ImagesBinding,
     } as unknown as Env;
     const warning = vi.spyOn(console, "warn").mockImplementation(() => undefined);
@@ -124,23 +155,28 @@ describe("validateAndStore", () => {
 
     expect(result.ok && result.blurhash).toBeNull();
     expect(bucket._store.get(result.ok ? result.key : "")?.bytes).toEqual(bytes);
-    expect(warning).toHaveBeenCalledWith(expect.objectContaining({
-      event: "photo_blurhash_generation_failed",
-      stage: "transform",
-    }));
+    expect(warning).toHaveBeenCalledWith(
+      expect.objectContaining({
+        event: "photo_blurhash_generation_failed",
+        stage: "transform",
+      }),
+    );
     warning.mockRestore();
   });
 
   it("rejects invalid originals before invoking photo preprocessing or R2", async () => {
     const bucket = createMockR2();
-    const input = vi.fn(() => { throw new Error("must not run"); });
+    const input = vi.fn(() => {
+      throw new Error("must not run");
+    });
     const env = {
       BUCKET: bucket,
       IMAGES: Object.assign(Object.create(null), { input }) as ImagesBinding,
     } as unknown as Env;
 
-    await expect(preprocessAndStorePhoto(env, buffer(new TextEncoder().encode("not an image"))))
-      .resolves.toEqual({ ok: false, reason: "unsupported-type" });
+    await expect(
+      preprocessAndStorePhoto(env, buffer(new TextEncoder().encode("not an image"))),
+    ).resolves.toEqual({ ok: false, reason: "unsupported-type" });
     expect(input).not.toHaveBeenCalled();
     expect(bucket._store.size).toBe(0);
   });

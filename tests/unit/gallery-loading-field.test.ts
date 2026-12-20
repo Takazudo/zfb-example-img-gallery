@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 import {
   loadingFieldTile,
   medianAspectRatio,
@@ -68,11 +68,14 @@ describe("gallery loading-field reveal schedule", () => {
       expect(schedule).toHaveLength(count);
       expect(schedule[0]).toBe(0);
       if (count > 1) expect(schedule.at(-1)).toBe(REVEAL_TOTAL_WINDOW_MS);
-      expect(schedule.every((delay, index) => (
-        delay >= 0
-        && delay <= REVEAL_TOTAL_WINDOW_MS
-        && (index === 0 || delay >= schedule[index - 1]!)
-      ))).toBe(true);
+      expect(
+        schedule.every(
+          (delay, index) =>
+            delay >= 0 &&
+            delay <= REVEAL_TOTAL_WINDOW_MS &&
+            (index === 0 || delay >= schedule[index - 1]!),
+        ),
+      ).toBe(true);
     }
   });
 

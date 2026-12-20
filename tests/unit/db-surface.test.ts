@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 import type { Env } from "../../lib/env";
 import * as account from "../../lib/db/account";
 import * as authors from "../../lib/db/authors";
@@ -7,11 +7,35 @@ import * as photos from "../../lib/db/photos";
 import * as tags from "../../lib/db/tags";
 
 const surface: Record<string, [Record<string, unknown>, string[]]> = {
-  photos: [photos, ["listPhotoPage", "countPhotos", "listUserPhotoPage", "countPhotosByUser", "getPhotoDetail", "resolvePage"]],
+  photos: [
+    photos,
+    [
+      "listPhotoPage",
+      "countPhotos",
+      "listUserPhotoPage",
+      "countPhotosByUser",
+      "getPhotoDetail",
+      "resolvePage",
+    ],
+  ],
   authors: [authors, ["listAuthorsWithPhotos", "getAuthorByUsername", "listAuthorPhotoPage"]],
   tags: [tags, ["listAllTags", "listTagPhotoPage", "countPhotosByTag"]],
-  favorites: [favorites, ["getFavoriteState", "setFavoriteState", "addFavorite", "removeFavorite", "listFavoritePage", "countUserFavorites", "countFavoritesForPhoto"]],
-  account: [account, ["updateUsername", "updateAvatarKey", "collectAccountObjectKeys", "deleteAccountRows"]],
+  favorites: [
+    favorites,
+    [
+      "getFavoriteState",
+      "setFavoriteState",
+      "addFavorite",
+      "removeFavorite",
+      "listFavoritePage",
+      "countUserFavorites",
+      "countFavoritesForPhoto",
+    ],
+  ],
+  account: [
+    account,
+    ["updateUsername", "updateAvatarKey", "collectAccountObjectKeys", "deleteAccountRows"],
+  ],
 };
 
 describe("lib/db public surface", () => {

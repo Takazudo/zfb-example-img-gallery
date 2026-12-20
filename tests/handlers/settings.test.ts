@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import type { Env } from "../../lib/env";
 import type { SessionUser } from "../../lib/auth";
 import { pngFixture } from "../helpers/mock-r2";
@@ -59,12 +59,13 @@ class FakeD1 {
 
   constructor() {
     this.DB = { prepare: (sql: string) => this.statement(sql) } as unknown as D1Database;
-    (this.DB as unknown as { batch: (statements: BoundStatement[]) => Promise<unknown> }).batch = async (statements) => {
-      this.batchSql.push(statements.map((statement) => statement.sql));
-      if (this.failBatch) throw new Error("D1 batch failed");
-      for (const statement of statements) this.applyDelete(statement.sql, statement.params);
-      return { success: true };
-    };
+    (this.DB as unknown as { batch: (statements: BoundStatement[]) => Promise<unknown> }).batch =
+      async (statements) => {
+        this.batchSql.push(statements.map((statement) => statement.sql));
+        if (this.failBatch) throw new Error("D1 batch failed");
+        for (const statement of statements) this.applyDelete(statement.sql, statement.params);
+        return { success: true };
+      };
   }
 
   private statement(sql: string, params: unknown[] = []): BoundStatement {
@@ -84,14 +85,18 @@ class FakeD1 {
         if (normalized.includes("lower(username) = lower(?)")) {
           const wanted = String(params[0]).toLowerCase();
           const excluded = params.length > 1 ? Number(params[1]) : null;
-          const found = this.users.some((user) => user.username.toLowerCase() === wanted && user.id !== excluded);
+          const found = this.users.some(
+            (user) => user.username.toLowerCase() === wanted && user.id !== excluded,
+          );
           return (found ? { found: 1 } : null) as T | null;
         }
         throw new Error(`Unsupported fake first query: ${sql}`);
       },
       all: async <T>() => {
         if (normalized.includes("select id, r2_key, thumb_key from photos")) {
-          return { results: this.photos.filter((photo) => photo.user_id === Number(params[0])) as T[] };
+          return {
+            results: this.photos.filter((photo) => photo.user_id === Number(params[0])) as T[],
+          };
         }
         throw new Error(`Unsupported fake all query: ${sql}`);
       },
@@ -136,7 +141,10 @@ class FakeBucket {
   async put(key: string, value: unknown): Promise<void> {
     if (value instanceof ArrayBuffer) this.store.set(key, new Uint8Array(value.slice(0)));
     else if (ArrayBuffer.isView(value)) {
-      this.store.set(key, new Uint8Array(value.buffer.slice(value.byteOffset, value.byteOffset + value.byteLength)));
+      this.store.set(
+        key,
+        new Uint8Array(value.buffer.slice(value.byteOffset, value.byteOffset + value.byteLength)),
+      );
     } else if (value instanceof Blob) {
       this.store.set(key, new Uint8Array(await value.arrayBuffer()));
     } else {
@@ -156,11 +164,15 @@ class FakeBucket {
     const prefix = options.prefix ?? "";
     const keys = [...this.store.keys()].filter((key) => key.startsWith(prefix));
     const delimitedPrefixes = options.delimiter
-      ? [...new Set(keys.flatMap((key) => {
-        const rest = key.slice(prefix.length);
-        const slash = rest.indexOf(options.delimiter!);
-        return slash < 0 ? [] : [`${prefix}${rest.slice(0, slash + 1)}`];
-      }))]
+      ? [
+          ...new Set(
+            keys.flatMap((key) => {
+              const rest = key.slice(prefix.length);
+              const slash = rest.indexOf(options.delimiter!);
+              return slash < 0 ? [] : [`${prefix}${rest.slice(0, slash + 1)}`];
+            }),
+          ),
+        ]
       : [];
     return { objects: [], delimitedPrefixes, truncated: false as const };
   }
@@ -173,19 +185,37 @@ let env: Env;
 function reset() {
   fake = new FakeD1();
   fake.users = [
-    { id: 1, username: "alice", email: "alice@example.com", avatar_key: "avatars/old.png", created_at: "2026-08-22 00:00:00" },
-    { id: 2, username: "bob", email: "bob@example.com", avatar_key: null, created_at: "2026-08-22 00:00:00" },
+    {
+      id: 1,
+      username: "alice",
+      email: "alice@example.com",
+      avatar_key: "avatars/old.png",
+      created_at: "2026-08-22 00:00:00",
+    },
+    {
+      id: 2,
+      username: "bob",
+      email: "bob@example.com",
+      avatar_key: null,
+      created_at: "2026-08-22 00:00:00",
+    },
   ];
   fake.sessions = [{ id: "session-1", user_id: 1 }];
   bucket = new FakeBucket();
   env = { DB: fake.DB, BUCKET: bucket } as unknown as Env;
-  h.sessionUser = { id: 1, username: "alice", email: "alice@example.com", avatar_key: "avatars/old.png" };
+  h.sessionUser = {
+    id: 1,
+    username: "alice",
+    email: "alice@example.com",
+    avatar_key: "avatars/old.png",
+  };
   h.current = null;
 }
 
 function request(method: string, body?: BodyInit, headers?: HeadersInit): Request {
   const requestHeaders = new Headers(headers);
-  if (body instanceof URLSearchParams) requestHeaders.set("content-type", "application/x-www-form-urlencoded");
+  if (body instanceof URLSearchParams)
+    requestHeaders.set("content-type", "application/x-www-form-urlencoded");
   return new Request("https://example.test/settings", { method, headers: requestHeaders, body });
 }
 
@@ -223,11 +253,9 @@ describe("settings route", () => {
   });
 
   it("rejects an oversized POST before parsing its body", async () => {
-    const response = await invoke(
-      "POST",
-      form({ intent: "rename", username: "alice" }),
-      { "content-length": String(4 * 1024 * 1024 + 1) },
-    );
+    const response = await invoke("POST", form({ intent: "rename", username: "alice" }), {
+      "content-length": String(4 * 1024 * 1024 + 1),
+    });
     expect(response.status).toBe(413);
     expect(fake.mutationSql).toEqual([]);
   });
@@ -255,13 +283,19 @@ describe("settings route", () => {
   it("validates avatar bytes, replaces the key, and ignores old-key cleanup failures", async () => {
     const invalid = new FormData();
     invalid.set("intent", "avatar");
-    invalid.set("avatar", new File([new Uint8Array([1, 2, 3])], "avatar.jpg", { type: "image/jpeg" }));
+    invalid.set(
+      "avatar",
+      new File([new Uint8Array([1, 2, 3])], "avatar.jpg", { type: "image/jpeg" }),
+    );
     expect((await invoke("POST", invalid)).status).toBe(415);
     expect(fake.users[0].avatar_key).toBe("avatars/old.png");
 
     const valid = new FormData();
     valid.set("intent", "avatar");
-    valid.set("avatar", new File([fileBytes(pngFixture(96, 96))], "avatar.jpg", { type: "image/jpeg" }));
+    valid.set(
+      "avatar",
+      new File([fileBytes(pngFixture(96, 96))], "avatar.jpg", { type: "image/jpeg" }),
+    );
     const response = await invoke("POST", valid);
     expect(response.status).toBe(303);
     expect(fake.users[0].avatar_key).toMatch(/^avatars\//);
@@ -271,7 +305,10 @@ describe("settings route", () => {
     bucket.failDeleteAfterCalls = 0;
     const retry = new FormData();
     retry.set("intent", "avatar");
-    retry.set("avatar", new File([fileBytes(pngFixture(96, 96))], "avatar.png", { type: "image/png" }));
+    retry.set(
+      "avatar",
+      new File([fileBytes(pngFixture(96, 96))], "avatar.png", { type: "image/png" }),
+    );
     expect((await invoke("POST", retry)).status).toBe(303);
     expect(fake.users[0].avatar_key).toMatch(/^avatars\//);
   });
@@ -290,16 +327,28 @@ describe("settings route", () => {
       { id: 9, user_id: 2, r2_key: "photos/9.jpg", thumb_key: null },
     ];
     for (const key of [
-      "avatars/old.png", "photos/7.jpg", "thumbs/7.jpg", "photos/8.jpg", "derived/og/v1/7.jpg",
-      "derived/og/v1/8.jpg", "derived/og/v2/7.jpg", "derived/og/v2/8.jpg", "photos/9.jpg",
-    ]) await bucket.put(key, new Uint8Array());
+      "avatars/old.png",
+      "photos/7.jpg",
+      "thumbs/7.jpg",
+      "photos/8.jpg",
+      "derived/og/v1/7.jpg",
+      "derived/og/v1/8.jpg",
+      "derived/og/v2/7.jpg",
+      "derived/og/v2/8.jpg",
+      "photos/9.jpg",
+    ])
+      await bucket.put(key, new Uint8Array());
 
     const response = await invoke("POST", form({ intent: "delete", confirm: "ALICE" }));
     expect(response.status).toBe(303);
     expect(response.headers.get("location")).toBe("/");
-    expect(response.headers.get("set-cookie")).toBe("sid=; HttpOnly; Secure; SameSite=Lax; Path=/; Max-Age=0");
+    expect(response.headers.get("set-cookie")).toBe(
+      "sid=; HttpOnly; Secure; SameSite=Lax; Path=/; Max-Age=0",
+    );
     expect(bucket.store.has("photos/9.jpg")).toBe(true);
-    expect([...bucket.store.keys()].some((key) => key.includes("/7.") || key.includes("/8."))).toBe(false);
+    expect([...bucket.store.keys()].some((key) => key.includes("/7.") || key.includes("/8."))).toBe(
+      false,
+    );
     expect(fake.users.map((user) => user.id)).toEqual([2]);
     expect(fake.photos.map((photo) => photo.user_id)).toEqual([2]);
     expect(fake.sessions).toEqual([]);

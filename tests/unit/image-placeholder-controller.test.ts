@@ -1,11 +1,17 @@
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it } from "vite-plus/test";
 import { ImagePlaceholderController } from "../../lib/image-placeholder-controller";
 
 class FakeWrapper {
   readonly attributes = new Set<string>();
-  setAttribute(name: string): void { this.attributes.add(name); }
-  removeAttribute(name: string): void { this.attributes.delete(name); }
-  contains(): boolean { return true; }
+  setAttribute(name: string): void {
+    this.attributes.add(name);
+  }
+  removeAttribute(name: string): void {
+    this.attributes.delete(name);
+  }
+  contains(): boolean {
+    return true;
+  }
 }
 
 class FakeImage {
@@ -13,16 +19,26 @@ class FakeImage {
   complete = false;
   naturalWidth = 0;
   readonly wrapper = new FakeWrapper();
-  querySelectorAll(): FakeImage[] { return []; }
-  matches(): boolean { return true; }
-  closest(): FakeWrapper { return this.wrapper; }
+  querySelectorAll(): FakeImage[] {
+    return [];
+  }
+  matches(): boolean {
+    return true;
+  }
+  closest(): FakeWrapper {
+    return this.wrapper;
+  }
 }
 
 class FakeRoot {
   nodeType = 1;
   constructor(readonly images: FakeImage[]) {}
-  matches(): boolean { return false; }
-  querySelectorAll(): FakeImage[] { return this.images; }
+  matches(): boolean {
+    return false;
+  }
+  querySelectorAll(): FakeImage[] {
+    return this.images;
+  }
 }
 
 type Listener = (event: Event) => void;
@@ -30,7 +46,11 @@ type Listener = (event: Event) => void;
 class FakeDocument extends FakeRoot {
   readonly listeners = new Map<string, Set<Listener>>();
   readonly calls: string[] = [];
-  addEventListener(type: string, listener: EventListenerOrEventListenerObject, options?: boolean | AddEventListenerOptions): void {
+  addEventListener(
+    type: string,
+    listener: EventListenerOrEventListenerObject,
+    options?: boolean | AddEventListenerOptions,
+  ): void {
     this.calls.push(`listen:${type}:${String(options)}`);
     const listeners = this.listeners.get(type) ?? new Set();
     listeners.add(listener as Listener);
@@ -47,23 +67,40 @@ class FakeDocument extends FakeRoot {
 const OriginalImage = globalThis.HTMLImageElement;
 
 afterEach(() => {
-  Object.defineProperty(globalThis, "HTMLImageElement", { configurable: true, value: OriginalImage });
+  Object.defineProperty(globalThis, "HTMLImageElement", {
+    configurable: true,
+    value: OriginalImage,
+  });
 });
 
 describe("image placeholder browser lifecycle", () => {
   it("installs capture listeners before scanning and handles cached success/error and lazy pending", () => {
     Object.defineProperty(globalThis, "HTMLImageElement", { configurable: true, value: FakeImage });
-    const success = new FakeImage(); success.complete = true; success.naturalWidth = 100;
-    const error = new FakeImage(); error.complete = true;
+    const success = new FakeImage();
+    success.complete = true;
+    success.naturalWidth = 100;
+    const error = new FakeImage();
+    error.complete = true;
     const lazy = new FakeImage();
     const document = new FakeDocument([success, error, lazy]);
-    document.querySelectorAll = () => { document.calls.push("scan"); return document.images; };
-    const controller = ImagePlaceholderController.mount({ document: document as unknown as Document });
-    expect(document.calls.slice(0, 4)).toEqual(["listen:load:true", "listen:error:true", "listen:zfb:after-swap:undefined", "scan"]);
+    document.querySelectorAll = () => {
+      document.calls.push("scan");
+      return document.images;
+    };
+    const controller = ImagePlaceholderController.mount({
+      document: document as unknown as Document,
+    });
+    expect(document.calls.slice(0, 4)).toEqual([
+      "listen:load:true",
+      "listen:error:true",
+      "listen:zfb:after-swap:undefined",
+      "scan",
+    ]);
     expect(success.wrapper.attributes.has("data-placeholder-loaded")).toBe(true);
     expect(error.wrapper.attributes.has("data-placeholder-error")).toBe(true);
     expect(lazy.wrapper.attributes.has("data-placeholder-pending")).toBe(true);
-    lazy.naturalWidth = 100; document.dispatch("load", lazy);
+    lazy.naturalWidth = 100;
+    document.dispatch("load", lazy);
     expect(lazy.wrapper.attributes.has("data-placeholder-pending")).toBe(false);
     const failedLater = new FakeImage();
     document.dispatch("error", failedLater);
@@ -81,7 +118,12 @@ describe("image placeholder browser lifecycle", () => {
       document: document as unknown as Document,
       createObserver: (next) => {
         callback = next;
-        return { observe() {}, disconnect() { disconnected += 1; } };
+        return {
+          observe() {},
+          disconnect() {
+            disconnected += 1;
+          },
+        };
       },
     });
 
@@ -90,9 +132,15 @@ describe("image placeholder browser lifecycle", () => {
     appended.wrapper.setAttribute("data-placeholder-error");
     let completeReads = 0;
     Object.defineProperty(appended, "complete", {
-      get() { completeReads += 1; return completeReads > 1; },
+      get() {
+        completeReads += 1;
+        return completeReads > 1;
+      },
     });
-    callback([{ addedNodes: [new FakeRoot([appended])] } as unknown as MutationRecord], {} as MutationObserver);
+    callback(
+      [{ addedNodes: [new FakeRoot([appended])] } as unknown as MutationRecord],
+      {} as MutationObserver,
+    );
     expect(appended.wrapper.attributes.has("data-placeholder-pending")).toBe(false);
     expect(appended.wrapper.attributes.has("data-placeholder-error")).toBe(true);
     expect(appended.wrapper.attributes.has("data-placeholder-loaded")).toBe(false);
@@ -110,7 +158,9 @@ describe("image placeholder browser lifecycle", () => {
 
     const replacement = new FakeImage();
     document.images.splice(0, document.images.length, replacement);
-    const replacementController = ImagePlaceholderController.mount({ document: document as unknown as Document });
+    const replacementController = ImagePlaceholderController.mount({
+      document: document as unknown as Document,
+    });
     expect(replacement.wrapper.attributes.has("data-placeholder-pending")).toBe(true);
     expect(disconnected).toBe(1);
     replacementController?.destroy();
