@@ -1,5 +1,5 @@
 import { renderToString } from "@takazudo/zfb/zudo-react/server";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 import { DisplaySettings } from "../../components/display-settings";
 
 describe("DisplaySettings", () => {
@@ -19,10 +19,10 @@ describe("DisplaySettings", () => {
     expect(html).toContain('<h2 id="display-settings-title"');
     expect(html).toContain('<form method="dialog"');
     expect(html.match(/<fieldset/g)).toHaveLength(3);
-    expect(html).toContain('<legend');
-    expect(html).toContain('>Gallery layout</legend>');
-    expect(html).toContain('>Thumbnail ratio</legend>');
-    expect(html).toContain('>Thumbnail width</legend>');
+    expect(html).toContain("<legend");
+    expect(html).toContain(">Gallery layout</legend>");
+    expect(html).toContain(">Thumbnail ratio</legend>");
+    expect(html).toContain(">Thumbnail width</legend>");
     expect(html.match(/type="radio"/g)).toHaveLength(12);
     expect(html.match(/name="gallery-layout"/g)).toHaveLength(5);
     expect(html.match(/name="thumbnail-ratio"/g)).toHaveLength(4);
@@ -49,7 +49,8 @@ describe("DisplaySettings", () => {
       "Editorial",
       "Justified",
       "Masonry",
-    ]) expect(html).toContain(label);
+    ])
+      expect(html).toContain(label);
     expect(html.match(/min-h-\[2\.75rem\]/g)?.length).toBeGreaterThanOrEqual(13);
     expect(html).toMatch(/<button[^>]*type="submit"[^>]*value="close"/);
     expect(html).toContain(">Close</button>");

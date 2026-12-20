@@ -12,12 +12,11 @@
     "resolveJsonModule": true,
     "types": ["node", "@cloudflare/workers-types"],
     "noEmit": true,
-    "skipLibCheck": true,
-    "baseUrl": "."
+    "skipLibCheck": true
   },
   "include": [
     "pages/**/*", "components/**/*", "layouts/**/*", "lib/**/*", "styles/**/*",
-    "tests/**/*", "zfb.config.ts", "vitest.config.ts"
+    "tests/**/*", "zfb.config.ts", "vitest.config.ts", "vite.config.ts", "css.d.ts"
   ],
   "exclude": ["node_modules", "dist"]
 }

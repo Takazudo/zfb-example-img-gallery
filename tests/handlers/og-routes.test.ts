@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import type { Env } from "../../lib/env";
 import { readImageDimensions } from "../../lib/image-dims";
 import { BOX, SHADOW_BOX, SHADOW_OPACITY } from "../../lib/og-card-layout.mjs";
@@ -86,10 +86,8 @@ function mockImages(options: { fail?: boolean; failComposite?: boolean; bytes?: 
         output(argument);
         events.push({ type: "output", transformer: id, argument });
         const bytes = options.bytes ?? CARD;
-        const response = (responseOptions?: ImageTransformationResponseOptions) => new Response(
-          bytes.slice().buffer as ArrayBuffer,
-          { headers: responseOptions?.headers },
-        );
+        const response = (responseOptions?: ImageTransformationResponseOptions) =>
+          new Response(bytes.slice().buffer as ArrayBuffer, { headers: responseOptions?.headers });
         return {
           image: () => response().body!,
           response,
@@ -111,7 +109,8 @@ function assetsBinding() {
       return new Response(FALLBACK.slice().buffer, { headers: { "content-type": "image/jpeg" } });
     }
     return new Response(
-      (pathname === "/og-plate.png" ? pngFixture(1200, 630) : pngFixture(1, 1)).slice().buffer as ArrayBuffer,
+      (pathname === "/og-plate.png" ? pngFixture(1200, 630) : pngFixture(1, 1)).slice()
+        .buffer as ArrayBuffer,
       { headers: { "content-type": "image/png" } },
     );
   });
@@ -119,12 +118,14 @@ function assetsBinding() {
   return { binding, fetch };
 }
 
-function makeEnv(input: {
-  bucket?: MockR2Bucket;
-  db?: D1Database;
-  images?: ImagesBinding;
-  assets?: Fetcher;
-} = {}): Env {
+function makeEnv(
+  input: {
+    bucket?: MockR2Bucket;
+    db?: D1Database;
+    images?: ImagesBinding;
+    assets?: Fetcher;
+  } = {},
+): Env {
   return Object.assign(Object.create(null), {
     DB: input.db ?? mockDb({ photo: { id: "7", r2_key: "photos/source.png" } }),
     BUCKET: input.bucket ?? createMockR2(),
@@ -192,8 +193,12 @@ describe("OG image route", () => {
     const bucket = createMockR2();
     const v1Card = jpegFixture(1200, 630, 0xc0);
     const v2Card = jpegFixture(1200, 630, 0xc1);
-    await bucket.put(ogObjectKey("7", "v1"), v1Card, { httpMetadata: { contentType: "image/jpeg" } });
-    await bucket.put(ogObjectKey("7", "v2"), v2Card, { httpMetadata: { contentType: "image/jpeg" } });
+    await bucket.put(ogObjectKey("7", "v1"), v1Card, {
+      httpMetadata: { contentType: "image/jpeg" },
+    });
+    await bucket.put(ogObjectKey("7", "v2"), v2Card, {
+      httpMetadata: { contentType: "image/jpeg" },
+    });
     const images = mockImages();
     const env = makeEnv({ bucket, images: images.binding });
 
@@ -221,9 +226,11 @@ describe("OG image route", () => {
     expect(bucket._store.has(ogObjectKey("7", "v1"))).toBe(false);
     expect(images.input).toHaveBeenCalledTimes(4);
     expect(new Set(images.streams).size).toBe(4);
-    const inputDimensions = await Promise.all(images.streams.map(async (stream) => (
-      readImageDimensions(new Uint8Array(await new Response(stream).arrayBuffer()))
-    )));
+    const inputDimensions = await Promise.all(
+      images.streams.map(async (stream) =>
+        readImageDimensions(new Uint8Array(await new Response(stream).arrayBuffer())),
+      ),
+    );
     expect(inputDimensions).toEqual([
       { width: 800, height: 800 },
       { width: 800, height: 800 },
@@ -266,7 +273,11 @@ describe("OG image route", () => {
     });
     expect(images.output).toHaveBeenLastCalledWith({ format: "image/jpeg", quality: 85 });
     expect(bucket._store.has(ogObjectKey("7", "v2"))).toBe(true);
-    expect(assets.fetch.mock.calls.some(([input]) => new URL(String(input)).pathname === "/og-fallback.jpg")).toBe(false);
+    expect(
+      assets.fetch.mock.calls.some(
+        ([input]) => new URL(String(input)).pathname === "/og-fallback.jpg",
+      ),
+    ).toBe(false);
   });
 
   it("soft-recovers total v2 binding failure through Static Assets", async () => {
@@ -345,7 +356,8 @@ describe("crawler routes", () => {
       "https://gallery.example/photos/7",
       "https://gallery.example/photos/8",
       "https://gallery.example/tags/rock%20%26%20roll",
-    ]) expect(body).toContain(`<loc>${loc}</loc>`);
+    ])
+      expect(body).toContain(`<loc>${loc}</loc>`);
     expect(body).toContain("https://gallery.example/authors/O&apos;Neil");
     expect(body).toContain("<lastmod>2026-08-20</lastmod>");
     expect(body.match(/<lastmod>/g)).toHaveLength(1);

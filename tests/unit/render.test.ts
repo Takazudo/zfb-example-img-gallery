@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 import { redirect } from "../../lib/render";
 
 describe("redirect", () => {
@@ -9,7 +9,8 @@ describe("redirect", () => {
   });
 
   it("merges extra headers", () => {
-    expect(redirect("/", { "set-cookie": "sid=abc; Path=/" }).headers.get("set-cookie"))
-      .toContain("sid=abc");
+    expect(redirect("/", { "set-cookie": "sid=abc; Path=/" }).headers.get("set-cookie")).toContain(
+      "sid=abc",
+    );
   });
 });

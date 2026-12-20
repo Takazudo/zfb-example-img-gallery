@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 import {
   createImagePlaceholder,
   isCanonicalPhotoBlurhash,
@@ -31,10 +31,15 @@ describe("bounded SSR image placeholders", () => {
     const placeholder = createImagePlaceholder(VALID_HASH, 2400, 1600);
     expect(placeholder).not.toBeNull();
     expect(placeholder?.dataUri).toMatch(/^data:image\/png;base64,/);
-    expect(new TextEncoder().encode(placeholder?.dataUri).byteLength).toBeLessThanOrEqual(PLACEHOLDER_MAX_DATA_URI_BYTES);
+    expect(new TextEncoder().encode(placeholder?.dataUri).byteLength).toBeLessThanOrEqual(
+      PLACEHOLDER_MAX_DATA_URI_BYTES,
+    );
     expect(createImagePlaceholder(null, 1, 1)).toBeNull();
     expect(createImagePlaceholder("x".repeat(100_000), 1, 1)).toBeNull();
     const adversarial = createImagePlaceholder(`U${"~".repeat(35)}`, 1, 1);
-    expect(adversarial === null || new TextEncoder().encode(adversarial.dataUri).byteLength <= PLACEHOLDER_MAX_DATA_URI_BYTES).toBe(true);
+    expect(
+      adversarial === null ||
+        new TextEncoder().encode(adversarial.dataUri).byteLength <= PLACEHOLDER_MAX_DATA_URI_BYTES,
+    ).toBe(true);
   });
 });

@@ -26,10 +26,10 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: pnpm/action-setup@0977fd99725f1db4007ccb2928dbb4e90d06cc86 # v6.0.10
         with:
-          version: 12.29.0
+          version: 12.26.0
       - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
         with:
-          node-version: 26.15.0
+          node-version: 26.13.1
 
       - name: Detect Cloudflare deployment readiness
         id: cloudflare
@@ -50,7 +50,7 @@ jobs:
       - name: E2E typecheck
         run: pnpm typecheck:e2e
       - name: Unit / SSR / handler tests
-        run: pnpm exec vitest run --project unit --project ssr --project handlers
+        run: pnpm exec vp test run --project unit --project ssr --project handlers
       - name: Smoke readiness contract
         run: node --test scripts/og-smoke-origin.test.mjs
       - name: Build
@@ -58,7 +58,7 @@ jobs:
       # The Workers pool reads wrangler.toml's main (dist/_worker.js), so the
       # integration project must run after the build on a clean checkout.
       - name: Integration tests
-        run: pnpm exec vitest run --project integration
+        run: pnpm exec vp test run --project integration
       - name: Assert SSR invariants
         run: node scripts/assert-ssr-invariants.mjs
       - name: Install Playwright browser

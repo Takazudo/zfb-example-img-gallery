@@ -1,5 +1,5 @@
 import { renderToString } from "@takazudo/zfb/zudo-react/server";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 import { ThemeToggle } from "../../components/theme-toggle";
 
 describe("ThemeToggle", () => {

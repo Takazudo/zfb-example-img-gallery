@@ -1,9 +1,6 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 import { validateUsername } from "../../lib/auth";
-import {
-  chunkKeys,
-  normalizeUsername,
-} from "../../lib/db/account";
+import { chunkKeys, normalizeUsername } from "../../lib/db/account";
 
 describe("account username rules", () => {
   it("normalises trim, NFKC, and case before storage", () => {

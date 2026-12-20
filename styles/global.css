@@ -636,11 +636,6 @@ html[data-theme="dark"] {
   }
 }
 
-/* Layout-neutral host for markup pre-rendered through rawHtml (zudo-front-builder#3359). */
-.markup-host { display: contents; }
-/* The primary menu's custom element stands in for the v2 <div>, which the UA gives bidi isolation. */
-site-popover { unicode-bidi: isolate; }
-
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,

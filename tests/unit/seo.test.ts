@@ -1,6 +1,6 @@
 import { readFile } from "node:fs/promises";
 import { access } from "node:fs/promises";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it } from "vite-plus/test";
 import { readImageDimensions } from "../../lib/image-dims";
 import { OG_GENERATION } from "../../lib/og";
 import {
@@ -26,10 +26,12 @@ describe("canonical URL construction", () => {
       "https://gallery.example/photos/abc",
     );
     expect(absoluteUrl("/?preview=1", "https://gallery.example")).toBe("https://gallery.example/");
-    expect(canonicalFor(
-      new Request("https://foreign.example/photos/abc/?preview=1"),
-      "https://gallery.example",
-    )).toBe("https://gallery.example/photos/abc");
+    expect(
+      canonicalFor(
+        new Request("https://foreign.example/photos/abc/?preview=1"),
+        "https://gallery.example",
+      ),
+    ).toBe("https://gallery.example/photos/abc");
   });
 
   it("uses configured site identity despite a foreign request host", () => {
@@ -103,12 +105,14 @@ describe("photo SEO and committed brand assets", () => {
   it("commits the exact-size JPEG fallback and complete favicon set", async () => {
     const fallback = new Uint8Array(await readFile("public/og-fallback.jpg"));
     expect(readImageDimensions(fallback)).toEqual({ width: 1200, height: 630 });
-    await Promise.all([
-      "public/favicon.svg",
-      "public/apple-touch-icon.png",
-      "public/icon-192.png",
-      "public/icon-512.png",
-      "public/site.webmanifest",
-    ].map((file) => access(file)));
+    await Promise.all(
+      [
+        "public/favicon.svg",
+        "public/apple-touch-icon.png",
+        "public/icon-192.png",
+        "public/icon-512.png",
+        "public/site.webmanifest",
+      ].map((file) => access(file)),
+    );
   });
 });

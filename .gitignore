@@ -21,3 +21,4 @@ data/photos/*
 
 # Cloudflare prebuilt output
 .cloudflare/
+.vitest/

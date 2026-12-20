@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it, vi } from "vite-plus/test";
 import type { Env } from "../../lib/env";
 import { insertPhoto, normalizeTags } from "../../lib/db/photo-write";
 
@@ -30,7 +30,10 @@ function fakeD1(options: { lastRowId?: unknown; fallbackId?: unknown; fail?: boo
       return statements.map((statement, index) => ({
         success: true as const,
         results: [],
-        meta: { changes: index === 0 ? 1 : 0, last_row_id: index === 0 ? options.lastRowId ?? 41 : 0 },
+        meta: {
+          changes: index === 0 ? 1 : 0,
+          last_row_id: index === 0 ? (options.lastRowId ?? 41) : 0,
+        },
         statement,
       }));
     },
@@ -52,17 +55,19 @@ describe("upload photo DB write", () => {
     const db = fakeD1({ lastRowId: 7 });
     const env = { DB: db } as unknown as Env;
 
-    await expect(insertPhoto(env, {
-      userId: 3,
-      title: "A study",
-      description: "Plain text",
-      r2Key: "photos/uuid.png",
-      contentType: "image/png",
-      width: 800,
-      height: 600,
-      blurhash: "U4D]o#00fQ00~q00M{00M{~qRj~q",
-      tags: ["synth", "modular"],
-    })).resolves.toBe(7);
+    await expect(
+      insertPhoto(env, {
+        userId: 3,
+        title: "A study",
+        description: "Plain text",
+        r2Key: "photos/uuid.png",
+        contentType: "image/png",
+        width: 800,
+        height: 600,
+        blurhash: "U4D]o#00fQ00~q00M{00M{~qRj~q",
+        tags: ["synth", "modular"],
+      }),
+    ).resolves.toBe(7);
 
     expect(db._prepared).toHaveLength(5);
     expect(db._prepared[0].sql).toContain("thumb_key");
@@ -77,17 +82,19 @@ describe("upload photo DB write", () => {
     const db = fakeD1({ lastRowId: 0, fallbackId: "19" });
     const env = { DB: db } as unknown as Env;
 
-    await expect(insertPhoto(env, {
-      userId: 3,
-      title: "Fallback",
-      description: "",
-      r2Key: "photos/uuid.jpg",
-      contentType: "image/jpeg",
-      width: 1,
-      height: 1,
-      blurhash: null,
-      tags: [],
-    })).resolves.toBe(19);
+    await expect(
+      insertPhoto(env, {
+        userId: 3,
+        title: "Fallback",
+        description: "",
+        r2Key: "photos/uuid.jpg",
+        contentType: "image/jpeg",
+        width: 1,
+        height: 1,
+        blurhash: null,
+        tags: [],
+      }),
+    ).resolves.toBe(19);
     expect(db._prepared[0].params.at(-1)).toBeNull();
     expect(db._prepared.at(-1)?.sql).toContain("SELECT id FROM photos WHERE r2_key");
   });
@@ -96,34 +103,38 @@ describe("upload photo DB write", () => {
     const db = fakeD1({ lastRowId: 0 });
     const env = { DB: db } as unknown as Env;
 
-    await expect(insertPhoto(env, {
-      userId: 3,
-      title: "No id",
-      description: "",
-      r2Key: "photos/uuid.webp",
-      contentType: "image/webp",
-      width: 1,
-      height: 1,
-      blurhash: null,
-      tags: [],
-    })).rejects.toThrow("did not return an id");
+    await expect(
+      insertPhoto(env, {
+        userId: 3,
+        title: "No id",
+        description: "",
+        r2Key: "photos/uuid.webp",
+        contentType: "image/webp",
+        width: 1,
+        height: 1,
+        blurhash: null,
+        tags: [],
+      }),
+    ).rejects.toThrow("did not return an id");
   });
 
   it("propagates a failed batch for the route to clean up", async () => {
     const db = fakeD1({ fail: true });
     const env = { DB: db } as unknown as Env;
 
-    await expect(insertPhoto(env, {
-      userId: 3,
-      title: "Failure",
-      description: "",
-      r2Key: "photos/uuid.webp",
-      contentType: "image/webp",
-      width: 1,
-      height: 1,
-      blurhash: null,
-      tags: [],
-    })).rejects.toThrow("D1 failed");
+    await expect(
+      insertPhoto(env, {
+        userId: 3,
+        title: "Failure",
+        description: "",
+        r2Key: "photos/uuid.webp",
+        contentType: "image/webp",
+        width: 1,
+        height: 1,
+        blurhash: null,
+        tags: [],
+      }),
+    ).rejects.toThrow("D1 failed");
   });
 });
 

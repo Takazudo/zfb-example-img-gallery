@@ -1,5 +1,5 @@
 import { renderToString } from "@takazudo/zfb/zudo-react/server";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it } from "vite-plus/test";
 import { OG_GENERATION } from "../../lib/og";
 import { buildPhotoSeo } from "../../lib/seo";
 import GalleryLayout from "../../layouts/gallery-layout";
@@ -38,14 +38,28 @@ describe("SEO head", () => {
   it("renders the complete social tag contract with absolute URLs and one title", () => {
     const html = renderPhotoHead();
     for (const marker of [
-      'name="description"', 'rel="canonical"', 'property="og:title"',
-      'property="og:description"', 'property="og:image"', 'property="og:image:width"',
-      'property="og:image:height"', 'property="og:image:alt"', 'property="og:image:type"',
-      'property="og:type"', 'property="article:published_time"', 'property="article:author"',
-      'property="og:url"', 'property="og:site_name"', 'property="og:locale"',
-      'name="twitter:card"', 'name="twitter:site"', 'name="twitter:image"',
-      'name="twitter:image:alt"', 'type="application/ld+json"',
-    ]) expect(html).toContain(marker);
+      'name="description"',
+      'rel="canonical"',
+      'property="og:title"',
+      'property="og:description"',
+      'property="og:image"',
+      'property="og:image:width"',
+      'property="og:image:height"',
+      'property="og:image:alt"',
+      'property="og:image:type"',
+      'property="og:type"',
+      'property="article:published_time"',
+      'property="article:author"',
+      'property="og:url"',
+      'property="og:site_name"',
+      'property="og:locale"',
+      'name="twitter:card"',
+      'name="twitter:site"',
+      'name="twitter:image"',
+      'name="twitter:image:alt"',
+      'type="application/ld+json"',
+    ])
+      expect(html).toContain(marker);
     expect(html.match(/<title>/g)).toHaveLength(1);
     expect(html).toContain('href="https://gallery.example/photos/42"');
     expect(html).toContain(`content="https://gallery.example/og/${OG_GENERATION}/42.jpg"`);

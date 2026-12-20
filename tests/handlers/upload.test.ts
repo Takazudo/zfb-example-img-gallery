@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import type { Env } from "../../lib/env";
 import type { PhotoStoreResult } from "../../lib/storage";
 
@@ -54,7 +54,11 @@ const mockedInsert = vi.mocked(insertPhoto);
 const mockedEnsure = vi.mocked(ensureOgCard);
 
 const storageFailures: Array<[Extract<PhotoStoreResult, { ok: false }>, number, string]> = [
-  [{ ok: false, reason: "too-large", size: 4 * 1024 * 1024 + 1, limit: 4 * 1024 * 1024 }, 413, "larger than 4 MB"],
+  [
+    { ok: false, reason: "too-large", size: 4 * 1024 * 1024 + 1, limit: 4 * 1024 * 1024 },
+    413,
+    "larger than 4 MB",
+  ],
   [{ ok: false, reason: "unsupported-type" }, 415, "not a supported"],
   [{ ok: false, reason: "undecodable" }, 415, "could not be decoded"],
 ];
@@ -134,28 +138,40 @@ describe("/upload handler", () => {
 
   it("rejects an oversized Content-Length before formData is called", async () => {
     const formData = vi.spyOn(Request.prototype, "formData");
-    const response = await invoke(post({}, undefined, { "content-length": String(9 * 1024 * 1024) }));
+    const response = await invoke(
+      post({}, undefined, { "content-length": String(9 * 1024 * 1024) }),
+    );
     expect(response.status).toBe(413);
     expect(formData).not.toHaveBeenCalled();
     formData.mockRestore();
   });
 
-  it.each(storageFailures)("maps storage failure %j to %i with a full form", async (result, status, message) => {
-    mockedStorage.mockResolvedValueOnce(result);
-    const response = await invoke(post({ title: "A title", description: "Notes", tags: "synth" }, file()));
-    const html = await response.text();
-    expect(response.status).toBe(status);
-    expect(html).toContain(message);
-    expect(html).toContain('role="alert"');
-    expect(html).toContain('value="A title"');
-    expect(html).toContain("Notes");
-    expect(html).toContain('value="synth"');
-    expect(html).toContain("select the photo again");
-    expect(mockedInsert).not.toHaveBeenCalled();
-  });
+  it.each(storageFailures)(
+    "maps storage failure %j to %i with a full form",
+    async (result, status, message) => {
+      mockedStorage.mockResolvedValueOnce(result);
+      const response = await invoke(
+        post({ title: "A title", description: "Notes", tags: "synth" }, file()),
+      );
+      const html = await response.text();
+      expect(response.status).toBe(status);
+      expect(html).toContain(message);
+      expect(html).toContain('role="alert"');
+      expect(html).toContain('value="A title"');
+      expect(html).toContain("Notes");
+      expect(html).toContain('value="synth"');
+      expect(html).toContain("select the photo again");
+      expect(mockedInsert).not.toHaveBeenCalled();
+    },
+  );
 
   it("rejects a missing or zero-byte file and preserves text fields", async () => {
-    const response = await invoke(post({ title: " Typed title ", description: "Line 1\r\nLine 2", tags: "#synth" }, file("empty.jpg", "", "image/jpeg")));
+    const response = await invoke(
+      post(
+        { title: " Typed title ", description: "Line 1\r\nLine 2", tags: "#synth" },
+        file("empty.jpg", "", "image/jpeg"),
+      ),
+    );
     const html = await response.text();
     expect(response.status).toBe(400);
     expect(html).toContain('value=" Typed title "');
@@ -164,15 +180,22 @@ describe("/upload handler", () => {
     expect(html).toContain("non-empty photo");
   });
 
-  it.each(["a/b", "a%b", "a?b", "a#b", "😀".repeat(33), "one,two,three,four,five,six,seven,eight,nine,ten,eleven"]) (
-    "rejects invalid tag input %j", async (tags) => {
-      const response = await invoke(post({ title: "A title", tags }, file()));
-      expect(response.status).toBe(400);
-      // zudo-react leaves quotes unescaped in text nodes, where they are inert.
-      expect(await response.text()).toContain(`Tag "${tags.includes(",") ? "eleven" : tags}" is invalid`);
-      expect(mockedStorage).not.toHaveBeenCalled();
-    },
-  );
+  it.each([
+    "a/b",
+    "a%b",
+    "a?b",
+    "a#b",
+    "😀".repeat(33),
+    "one,two,three,four,five,six,seven,eight,nine,ten,eleven",
+  ])("rejects invalid tag input %j", async (tags) => {
+    const response = await invoke(post({ title: "A title", tags }, file()));
+    expect(response.status).toBe(400);
+    // zudo-react leaves quotes unescaped in text nodes, where they are inert.
+    expect(await response.text()).toContain(
+      `Tag "${tags.includes(",") ? "eleven" : tags}" is invalid`,
+    );
+    expect(mockedStorage).not.toHaveBeenCalled();
+  });
 
   it("calls storage before D1 and OG after the committed row", async () => {
     mockedStorage.mockImplementationOnce(async () => {
@@ -188,17 +211,25 @@ describe("/upload handler", () => {
         blurhash: "U4D]o#00fQ00~q00M{00M{~qRj~q",
       };
     });
-    const response = await invoke(post({ title: "A title", tags: " Synth , #Modular, synth ,, ENCLOSURE Deep " }, file("photo.jpg", "png", "image/jpeg")));
+    const response = await invoke(
+      post(
+        { title: "A title", tags: " Synth , #Modular, synth ,, ENCLOSURE Deep " },
+        file("photo.jpg", "png", "image/jpeg"),
+      ),
+    );
     expect(response.status).toBe(303);
     expect(response.headers.get("location")).toBe("/photos/23");
     expect(h.order).toEqual(["storage", "d1", "og"]);
-    expect(mockedInsert).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({
-      title: "A title",
-      contentType: "image/png",
-      r2Key: "photos/123e4567-e89b-12d3-a456-426614174000.png",
-      blurhash: "U4D]o#00fQ00~q00M{00M{~qRj~q",
-      tags: ["synth", "modular", "enclosure-deep"],
-    }));
+    expect(mockedInsert).toHaveBeenCalledWith(
+      expect.anything(),
+      expect.objectContaining({
+        title: "A title",
+        contentType: "image/png",
+        r2Key: "photos/123e4567-e89b-12d3-a456-426614174000.png",
+        blurhash: "U4D]o#00fQ00~q00M{00M{~qRj~q",
+        tags: ["synth", "modular", "enclosure-deep"],
+      }),
+    );
     expect(mockedEnsure).toHaveBeenCalledWith(
       expect.anything(),
       "23",
@@ -228,17 +259,24 @@ describe("/upload handler", () => {
     });
     const response = await invoke(post({ title: "A title" }, file()));
     expect(response.status).toBe(303);
-    expect(mockedInsert).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ blurhash: null }));
+    expect(mockedInsert).toHaveBeenCalledWith(
+      expect.anything(),
+      expect.objectContaining({ blurhash: null }),
+    );
   });
 
   it("deletes the just-written R2 key when the D1 write fails", async () => {
     mockedInsert.mockRejectedValueOnce(new Error("D1 failed"));
-    const response = await invoke(post({ title: "A title", description: "Notes", tags: "synth" }, file()));
+    const response = await invoke(
+      post({ title: "A title", description: "Notes", tags: "synth" }, file()),
+    );
     const html = await response.text();
     expect(response.status).toBe(500);
     expect(html).toContain("Could not save your photo, please try again");
     expect(mockedDelete).toHaveBeenCalledOnce();
-    expect(mockedDelete).toHaveBeenCalledWith(expect.anything(), ["photos/123e4567-e89b-12d3-a456-426614174000.png"]);
+    expect(mockedDelete).toHaveBeenCalledWith(expect.anything(), [
+      "photos/123e4567-e89b-12d3-a456-426614174000.png",
+    ]);
     expect(mockedEnsure).not.toHaveBeenCalled();
   });
 });

@@ -2,7 +2,7 @@ import { createHash } from "node:crypto";
 import { mkdtempSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 // The scanner is intentionally a plain executable `.mjs`; keep the test's
 // narrow import typed locally without adding a production declaration file.
 // @ts-expect-error The JavaScript scanner has no generated declaration file.
@@ -103,11 +103,16 @@ describe("SSR invariants", () => {
     try {
       writeFileSync(join(data.assets, "surprise.js"), "alert(1)");
       writeFileSync(join(data.assets, "_worker.js"), "not an adapter entry");
-      writeFileSync(join(data.root, "404.html"), valid404(data.generatedName).replace("</head>", "<script>alert(1)</script></head>"));
+      writeFileSync(
+        join(data.root, "404.html"),
+        valid404(data.generatedName).replace("</head>", "<script>alert(1)</script></head>"),
+      );
       const problems = scanBuildOutput(data.root);
       expect(problems).toContain("unexpected client JavaScript artifact: assets/surprise.js");
       expect(problems).toContain("unexpected client JavaScript artifact: assets/_worker.js");
-      expect(problems).toContain("404.html contains an unexpected executable or inline module script");
+      expect(problems).toContain(
+        "404.html contains an unexpected executable or inline module script",
+      );
     } finally {
       rmSync(data.root, { recursive: true });
     }
@@ -116,9 +121,17 @@ describe("SSR invariants", () => {
   it("rejects a duplicate stable entry and byte drift", () => {
     const data = buildFixture({ stableSource: "different" });
     try {
-      writeFileSync(join(data.root, "404.html"), valid404(data.generatedName).replace("</head>", '<script type="module" src="/assets/islands.js"></script></head>'));
+      writeFileSync(
+        join(data.root, "404.html"),
+        valid404(data.generatedName).replace(
+          "</head>",
+          '<script type="module" src="/assets/islands.js"></script></head>',
+        ),
+      );
       const problems = scanBuildOutput(data.root);
-      expect(problems).toContain(`assets/islands.js bytes differ from assets/${data.generatedName}`);
+      expect(problems).toContain(
+        `assets/islands.js bytes differ from assets/${data.generatedName}`,
+      );
       expect(problems).toContain("404.html must not load the stable /assets/islands.js alias");
     } finally {
       rmSync(data.root, { recursive: true });
@@ -148,7 +161,11 @@ describe("SSR invariants", () => {
   it.each([
     ["POSIX", "/tmp/checkout/components/theme-toggle.tsx", "an absolute POSIX source-module path"],
     ["Windows", "C:\\checkout\\components\\theme-toggle.tsx", "a Windows-drive source-module path"],
-    ["file URL", "file:///tmp/checkout/components/theme-toggle.tsx", "a file: source-module diagnostic"],
+    [
+      "file URL",
+      "file:///tmp/checkout/components/theme-toggle.tsx",
+      "a file: source-module diagnostic",
+    ],
   ])("rejects a leaked %s diagnostic in a reachable client asset", (_label, leaked, message) => {
     const data = buildFixture({ chunkSource: `const leaked = ${JSON.stringify(leaked)};` });
     try {
@@ -177,7 +194,10 @@ describe("SSR invariants", () => {
   ])("rejects a %s SSG islands reference", (_label, reference) => {
     const data = buildFixture();
     try {
-      writeFileSync(join(data.root, "404.html"), valid404(data.generatedName).replace(data.generatedName, reference));
+      writeFileSync(
+        join(data.root, "404.html"),
+        valid404(data.generatedName).replace(data.generatedName, reference),
+      );
       expect(scanBuildOutput(data.root)).toContain(
         `404.html must reference the finalized generated islands entry /assets/${data.generatedName}, found: /assets/${reference}`,
       );
@@ -187,7 +207,10 @@ describe("SSR invariants", () => {
   });
 
   it("rejects missing portable identifiers from the real generated entry", () => {
-    const source = entrySource().replace(PORTABLE_IDENTIFIERS[1], "components/missing-controller.tsx");
+    const source = entrySource().replace(
+      PORTABLE_IDENTIFIERS[1],
+      "components/missing-controller.tsx",
+    );
     const data = buildFixture({ source });
     try {
       expect(scanBuildOutput(data.root)).toContain(
@@ -199,7 +222,12 @@ describe("SSR invariants", () => {
   });
 
   it("reports a dangling relative chunk instead of throwing", () => {
-    const data = buildFixture({ source: entrySource().replace('import "./islands-chunk-def456.js";', 'import "./islands-missing.js";') });
+    const data = buildFixture({
+      source: entrySource().replace(
+        'import "./islands-chunk-def456.js";',
+        'import "./islands-missing.js";',
+      ),
+    });
     try {
       expect(scanBuildOutput(data.root)).toContain(
         "generated islands entry references missing artifact: assets/islands-missing.js",
@@ -210,7 +238,8 @@ describe("SSR invariants", () => {
   });
 
   it("accepts a Rolldown-shaped client manifest that uses backtick literals", () => {
-    const source = entrySource().split("\n")
+    const source = entrySource()
+      .split("\n")
       .map((line) => (/^(?:function )?register\(/.test(line) ? line.replace(/"/g, "`") : line))
       .join("\n");
     const data = buildFixture({ source });
@@ -222,13 +251,20 @@ describe("SSR invariants", () => {
   });
 
   it("rejects a client manifest whose island identities drift from the components", () => {
-    const data = buildFixture({ source: entrySource().replace(/"InfiniteGalleryControllerIsland",(?="components)/, '"InfiniteGallery",') });
+    const data = buildFixture({
+      source: entrySource().replace(
+        /"InfiniteGalleryControllerIsland",(?="components)/,
+        '"InfiniteGallery",',
+      ),
+    });
     try {
       const problems = scanBuildOutput(data.root);
       expect(problems).toContain(
         "client manifest registers [DisplaySettings, InfiniteGallery, ThemeToggle], expected [DisplaySettings, InfiniteGalleryControllerIsland, ThemeToggle]",
       );
-      expect(problems).toContain("404.html island InfiniteGalleryControllerIsland is not registered in the client manifest");
+      expect(problems).toContain(
+        "404.html island InfiniteGalleryControllerIsland is not registered in the client manifest",
+      );
     } finally {
       rmSync(data.root, { recursive: true });
     }
@@ -237,25 +273,43 @@ describe("SSR invariants", () => {
   it("rejects SSR island markers from a different build or protocol than the client manifest", () => {
     const data = buildFixture();
     try {
-      writeFileSync(join(data.root, "404.html"), valid404(data.generatedName)
-        .replace(`data-zfb-island="ThemeToggle" data-when="load" data-zfb-transport="json/1" data-zfb-protocol="zudo-react/1" data-zfb-build="${BUILD}"`,
-          'data-zfb-island="ThemeToggle" data-when="load" data-zfb-transport="json/1" data-zfb-protocol="zudo-react/0" data-zfb-build="stale"')
-        .replace('<div data-zfb-island="DisplaySettings"', '<div data-zfb-island="DisplaySettings" data-when="load"></div><div data-zfb-island="Unknown"'));
+      writeFileSync(
+        join(data.root, "404.html"),
+        valid404(data.generatedName)
+          .replace(
+            `data-zfb-island="ThemeToggle" data-when="load" data-zfb-transport="json/1" data-zfb-protocol="zudo-react/1" data-zfb-build="${BUILD}"`,
+            'data-zfb-island="ThemeToggle" data-when="load" data-zfb-transport="json/1" data-zfb-protocol="zudo-react/0" data-zfb-build="stale"',
+          )
+          .replace(
+            '<div data-zfb-island="DisplaySettings"',
+            '<div data-zfb-island="DisplaySettings" data-when="load"></div><div data-zfb-island="Unknown"',
+          ),
+      );
       const problems = scanBuildOutput(data.root);
-      expect(problems).toContain(`404.html island ThemeToggle has build stale, client manifest has ${BUILD}`);
+      expect(problems).toContain(
+        `404.html island ThemeToggle has build stale, client manifest has ${BUILD}`,
+      );
       expect(problems).toContain("404.html island ThemeToggle must use zudo-react/1 over json/1");
-      expect(problems).toContain("404.html island Unknown is not registered in the client manifest");
+      expect(problems).toContain(
+        "404.html island Unknown is not registered in the client manifest",
+      );
     } finally {
       rmSync(data.root, { recursive: true });
     }
   });
 
   it("rejects a Worker whose SSR island build or identities differ from the client manifest", () => {
-    const data = buildFixture({ workerSource: workerSource("fedcba9876543210", ["DisplaySettings", "ThemeToggle"]) });
+    const data = buildFixture({
+      workerSource: workerSource("fedcba9876543210", ["DisplaySettings", "ThemeToggle"]),
+    });
     try {
       const problems = scanBuildOutput(data.root);
-      expect(problems).toContain(`Worker SSR build fedcba9876543210 does not match client manifest build ${BUILD}`);
-      expect(problems).toContain("Worker SSR islands [DisplaySettings, ThemeToggle] do not match the client manifest");
+      expect(problems).toContain(
+        `Worker SSR build fedcba9876543210 does not match client manifest build ${BUILD}`,
+      );
+      expect(problems).toContain(
+        "Worker SSR islands [DisplaySettings, ThemeToggle] do not match the client manifest",
+      );
     } finally {
       rmSync(data.root, { recursive: true });
     }
@@ -263,15 +317,23 @@ describe("SSR invariants", () => {
 
   it("rejects an SSR asset record that still points at hashed production URLs", () => {
     const data = buildFixture({
-      workerSource: workerSource(BUILD, ["DisplaySettings", "InfiniteGalleryControllerIsland", "ThemeToggle"], [
-        { kind: "css", stableUrl: "/assets/styles.css", url: "/assets/styles-abc12345.css" },
-        { kind: "islands", stableUrl: "/assets/islands.js", url: "/assets/islands-abc12345.js" },
-      ]),
+      workerSource: workerSource(
+        BUILD,
+        ["DisplaySettings", "InfiniteGalleryControllerIsland", "ThemeToggle"],
+        [
+          { kind: "css", stableUrl: "/assets/styles.css", url: "/assets/styles-abc12345.css" },
+          { kind: "islands", stableUrl: "/assets/islands.js", url: "/assets/islands-abc12345.js" },
+        ],
+      ),
     });
     try {
       const problems = scanBuildOutput(data.root);
-      expect(problems).toContain("SSR css asset URL must stay /assets/app.css, found /assets/styles-abc12345.css");
-      expect(problems).toContain("SSR islands asset URL must stay /assets/islands.js, found /assets/islands-abc12345.js");
+      expect(problems).toContain(
+        "SSR css asset URL must stay /assets/app.css, found /assets/styles-abc12345.css",
+      );
+      expect(problems).toContain(
+        "SSR islands asset URL must stay /assets/islands.js, found /assets/islands-abc12345.js",
+      );
     } finally {
       rmSync(data.root, { recursive: true });
     }
@@ -280,7 +342,9 @@ describe("SSR invariants", () => {
   it("rejects a client manifest with more than one build identity", () => {
     const data = buildFixture({ source: entrySource('const other={build:"ffffffffffffffff"};') });
     try {
-      expect(scanBuildOutput(data.root)).toContain("client manifest must carry exactly one build identity, found 2");
+      expect(scanBuildOutput(data.root)).toContain(
+        "client manifest must carry exactly one build identity, found 2",
+      );
     } finally {
       rmSync(data.root, { recursive: true });
     }

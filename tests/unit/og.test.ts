@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it, vi } from "vite-plus/test";
 import type { Env } from "../../lib/env";
 import { readImageDimensions } from "../../lib/image-dims";
 import { BLEED, BOX, SHADOW_BLUR, SHADOW_BOX, SHADOW_OPACITY } from "../../lib/og-card-layout.mjs";
@@ -36,28 +36,28 @@ function imagesBinding(options: ImagesMockOptions = {}) {
         events.push({ type: "transform", transformer: id, argument });
         return transformer;
       }),
-      draw: vi.fn((
-        image: ReadableStream<Uint8Array> | ImageTransformer,
-        argument?: ImageDrawOptions,
-      ): ImageTransformer => {
-        events.push({
-          type: "draw",
-          transformer: id,
-          argument,
-          image: typeof image === "object" ? transformerIds.get(image) : undefined,
-        });
-        if (options.failComposite && argument?.left === SHADOW_BOX.x) {
-          throw new Error("draw unavailable");
-        }
-        return transformer;
-      }),
+      draw: vi.fn(
+        (
+          image: ReadableStream<Uint8Array> | ImageTransformer,
+          argument?: ImageDrawOptions,
+        ): ImageTransformer => {
+          events.push({
+            type: "draw",
+            transformer: id,
+            argument,
+            image: typeof image === "object" ? transformerIds.get(image) : undefined,
+          });
+          if (options.failComposite && argument?.left === SHADOW_BOX.x) {
+            throw new Error("draw unavailable");
+          }
+          return transformer;
+        },
+      ),
       output: vi.fn(async (argument: ImageOutputOptions): Promise<ImageTransformationResult> => {
         events.push({ type: "output", transformer: id, argument });
         const output = options.output ?? jpegFixture(1200, 630);
-        const response = (responseOptions?: ImageTransformationResponseOptions) => new Response(
-          output.slice().buffer as ArrayBuffer,
-          { headers: responseOptions?.headers },
-        );
+        const response = (responseOptions?: ImageTransformationResponseOptions) =>
+          new Response(output.slice().buffer as ArrayBuffer, { headers: responseOptions?.headers });
         return {
           image: () => response().body!,
           response,
@@ -118,9 +118,11 @@ describe("OG card helpers", () => {
 
     expect(images.input).toHaveBeenCalledTimes(4);
     expect(new Set(images.streams).size).toBe(4);
-    const inputDimensions = await Promise.all(images.streams.map(async (stream) => (
-      readImageDimensions(new Uint8Array(await new Response(stream).arrayBuffer()))
-    )));
+    const inputDimensions = await Promise.all(
+      images.streams.map(async (stream) =>
+        readImageDimensions(new Uint8Array(await new Response(stream).arrayBuffer())),
+      ),
+    );
     expect(inputDimensions).toEqual([
       { width: 800, height: 600 },
       { width: 800, height: 600 },
@@ -164,14 +166,16 @@ describe("OG card helpers", () => {
     const env = envFor(images.binding);
     await env.BUCKET.put("photos/source.png", pngFixture(800, 600));
 
-    await expect(generateOgCompositeCard(env, "photos/source.png")).resolves.toBeInstanceOf(ArrayBuffer);
+    await expect(generateOgCompositeCard(env, "photos/source.png")).resolves.toBeInstanceOf(
+      ArrayBuffer,
+    );
 
     expect(images.input).toHaveBeenCalledTimes(5);
     expect(new Set(images.streams).size).toBe(5);
     const sourceBranchDimensions = await Promise.all(
-      [images.streams[0], images.streams[1], images.streams[4]].map(async (stream) => (
-        readImageDimensions(new Uint8Array(await new Response(stream).arrayBuffer()))
-      )),
+      [images.streams[0], images.streams[1], images.streams[4]].map(async (stream) =>
+        readImageDimensions(new Uint8Array(await new Response(stream).arrayBuffer())),
+      ),
     );
     expect(sourceBranchDimensions).toEqual(Array(3).fill({ width: 800, height: 600 }));
     expect(images.events.at(-2)).toEqual({

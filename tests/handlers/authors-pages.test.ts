@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import type { AuthorProfile } from "../../lib/db/authors";
 import type { Env } from "../../lib/env";
 import type { AuthorSummary, PhotoCard } from "../../lib/types";
@@ -45,7 +45,8 @@ function makeDb(rows: DbRows = {}): D1Database {
           if (normalized.includes("ORDER BY P.CREATED_AT DESC, P.ID DESC")) {
             const limitIndex = params.length === 4 ? 2 : 1;
             const offsetIndex = params.length === 4 ? 3 : 2;
-            const limit = typeof params[limitIndex] === "number" ? params[limitIndex] : photos.length;
+            const limit =
+              typeof params[limitIndex] === "number" ? params[limitIndex] : photos.length;
             const offset = typeof params[offsetIndex] === "number" ? params[offsetIndex] : 0;
             return { results: photos.slice(offset, offset + limit) as T[] };
           }
@@ -53,7 +54,7 @@ function makeDb(rows: DbRows = {}): D1Database {
         },
         async first<T>() {
           if (normalized.includes("COLLATE NOCASE")) return (author[0] ?? null) as T | null;
-          if (normalized.includes("COUNT(*) AS N")) return ({ n: counts.shift() ?? 0 } as T);
+          if (normalized.includes("COUNT(*) AS N")) return { n: counts.shift() ?? 0 } as T;
           return null;
         },
       };
@@ -128,12 +129,16 @@ describe("author page handlers", () => {
   });
 
   it("renders a known author's first page with at most the page-size tiles", async () => {
-    setContext("/authors/alice", { author: [alice], counts: [3], photos: [photo(1), photo(2), photo(3)] });
+    setContext("/authors/alice", {
+      author: [alice],
+      counts: [3],
+      photos: [photo(1), photo(2), photo(3)],
+    });
 
     const response = await AuthorDetailPage({ params: { username: "alice" } });
     const html = await body(response);
     expect(response.status).toBe(200);
-    expect(html).toContain("<h1 class=\"text-display font-semibold tracking-tight\">@alice</h1>");
+    expect(html).toContain('<h1 class="text-display font-semibold tracking-tight">@alice</h1>');
     expect((html.match(/href="\/photos\//g) ?? []).length).toBeLessThanOrEqual(24);
     expect(html).toContain('src="/img/photos/1.jpg"');
     expect(html).toContain('loading="eager"');
@@ -157,7 +162,9 @@ describe("author page handlers", () => {
     expect(first).toContain(">Load next 24 photos</a>");
 
     setContext("/authors/alice/page/2", { author: [alice], counts: [49], photos });
-    const middle = await body(await AuthorDetailPagedPage({ params: { username: "alice", page: "2" } }));
+    const middle = await body(
+      await AuthorDetailPagedPage({ params: { username: "alice", page: "2" } }),
+    );
     expect(middle).toContain('data-gallery-page="2"');
     expect(middle).toContain('data-gallery-next-url="/authors/alice/page/3"');
     expect(middle).toContain('data-gallery-next-count="1"');
@@ -165,7 +172,9 @@ describe("author page handlers", () => {
     expect(middle).toContain('loading="lazy"');
 
     setContext("/authors/alice/page/3", { author: [alice], counts: [49], photos });
-    const final = await body(await AuthorDetailPagedPage({ params: { username: "alice", page: "3" } }));
+    const final = await body(
+      await AuthorDetailPagedPage({ params: { username: "alice", page: "3" } }),
+    );
     expect(final).toContain('data-gallery-page="3"');
     expect(final).toContain('data-gallery-terminal="true"');
     expect(final).not.toContain('data-gallery-next-link="true"');

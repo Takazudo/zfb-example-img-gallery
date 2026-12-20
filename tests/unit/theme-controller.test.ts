@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it, vi } from "vite-plus/test";
 import {
   buildThemeBootstrapScript,
   createBrowserThemeEnvironment,
@@ -66,21 +66,19 @@ describe("theme helpers", () => {
 
     const setAttribute = vi.fn();
     const execute = Function("document", "localStorage", payload);
-    execute(
-      { documentElement: { setAttribute } },
-      { getItem: () => "sepia" },
-    );
+    execute({ documentElement: { setAttribute } }, { getItem: () => "sepia" });
     expect(setAttribute).not.toHaveBeenCalled();
 
-    execute(
-      { documentElement: { setAttribute } },
-      { getItem: () => "dark" },
-    );
+    execute({ documentElement: { setAttribute } }, { getItem: () => "dark" });
     expect(setAttribute).toHaveBeenCalledWith("data-theme", "dark");
     expect(() =>
       execute(
         { documentElement: { setAttribute } },
-        { getItem: () => { throw new Error("restricted"); } },
+        {
+          getItem: () => {
+            throw new Error("restricted");
+          },
+        },
       ),
     ).not.toThrow();
   });

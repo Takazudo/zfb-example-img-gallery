@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import type { Env } from "../../lib/env";
 import { createMockR2, webpVp8xFixture, type MockR2Bucket } from "../helpers/mock-r2";
 

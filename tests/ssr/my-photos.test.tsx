@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vite-plus/test";
 
 const mocks = vi.hoisted(() => ({
   context: {
@@ -13,7 +13,10 @@ vi.mock("@takazudo/zfb-adapter-cloudflare", () => ({
   getCloudflareContext: () => mocks.context,
 }));
 vi.mock("../../lib/auth", () => ({ getSessionUser: mocks.getSessionUser }));
-vi.mock("../../lib/db/photos", () => ({ PHOTO_PAGE_SIZE: 24, listUserPhotoPage: mocks.listUserPhotoPage }));
+vi.mock("../../lib/db/photos", () => ({
+  PHOTO_PAGE_SIZE: 24,
+  listUserPhotoPage: mocks.listUserPhotoPage,
+}));
 
 import MyPhotosPage from "../../pages/my-photos";
 import MyPhotosPagedPage from "../../pages/my-photos/page/[page]";
@@ -44,7 +47,12 @@ function photo(id: number, userId = 7): Item {
   };
 }
 
-function page(items: Item[], totalItems: number, pageNumber = 1, totalPages = Math.max(1, Math.ceil(totalItems / 24))) {
+function page(
+  items: Item[],
+  totalItems: number,
+  pageNumber = 1,
+  totalPages = Math.max(1, Math.ceil(totalItems / 24)),
+) {
   return {
     items,
     page: pageNumber,
@@ -91,7 +99,9 @@ describe("My Photos collection SSR", () => {
     expect(body).toContain('href="/upload"');
     expect(body).toContain('data-gallery-scope="my-photos:7|viewer:7"');
     expect(body).toContain('data-photo-selection-toolbar="true"');
-    expect(body).toContain('data-photo-selected-count="true" aria-live="polite" aria-atomic="true">0 photos selected');
+    expect(body).toContain(
+      'data-photo-selected-count="true" aria-live="polite" aria-atomic="true">0 photos selected',
+    );
     expect(body).toContain("Select all loaded (up to 100)");
     expect(body).toMatch(/data-photo-bulk-delete="true"[^>]*disabled/);
     expect(body).toContain('data-gallery-terminal="true"');

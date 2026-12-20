@@ -1,5 +1,5 @@
 import { encode as encodePng } from "fast-png";
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it, vi } from "vite-plus/test";
 import type { Env } from "../../lib/env";
 import {
   blurhashFromTransformedPng,
@@ -16,11 +16,14 @@ function body(bytes: Uint8Array): ArrayBuffer {
   return bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength) as ArrayBuffer;
 }
 
-function imagesReturning(bytes: Uint8Array, capture?: {
-  source?: Uint8Array;
-  transform?: ImageTransform;
-  output?: ImageOutputOptions;
-}): ImagesBinding {
+function imagesReturning(
+  bytes: Uint8Array,
+  capture?: {
+    source?: Uint8Array;
+    transform?: ImageTransform;
+    output?: ImageOutputOptions;
+  },
+): ImagesBinding {
   const transformer = {
     transform(options: ImageTransform) {
       if (capture) capture.transform = options;
@@ -85,15 +88,14 @@ describe("photo BlurHash preprocessing", () => {
   });
 
   it("encodes deterministic fixed-4x4 hashes and upscales accepted thin images", () => {
-    expect(blurhashFromTransformedPng(png(1, 1, 4, [12, 34, 56, 128])))
-      .toBe("U21WZqt:fQt:t:kYfQkYfQfQfQfQt:kYfQkY");
-    expect(blurhashFromTransformedPng(png(1, 5, 3, [
-      255, 0, 0,
-      0, 255, 0,
-      0, 0, 255,
-      255, 255, 255,
-      0, 0, 0,
-    ]))).toBe("U~Jkl#-;fQ-;?Bt4fQt4vJnMfQnM}.$#fQ$#");
+    expect(blurhashFromTransformedPng(png(1, 1, 4, [12, 34, 56, 128]))).toBe(
+      "U21WZqt:fQt:t:kYfQkYfQfQfQfQt:kYfQkY",
+    );
+    expect(
+      blurhashFromTransformedPng(
+        png(1, 5, 3, [255, 0, 0, 0, 255, 0, 0, 0, 255, 255, 255, 255, 0, 0, 0]),
+      ),
+    ).toBe("U~Jkl#-;fQ-;?Bt4fQt4vJnMfQnM}.$#fQ$#");
   });
 
   it.each([
@@ -129,11 +131,16 @@ describe("photo BlurHash preprocessing", () => {
   });
 
   it("uses a fresh original-byte stream and the bounded scale-down PNG contract", async () => {
-    const capture: { source?: Uint8Array; transform?: ImageTransform; output?: ImageOutputOptions } = {};
+    const capture: {
+      source?: Uint8Array;
+      transform?: ImageTransform;
+      output?: ImageOutputOptions;
+    } = {};
     const transformed = png(4, 4, 3, new Array(4 * 4 * 3).fill(90));
     const original = new Uint8Array([0xff, 0xd8, 0xff, 0xe1, 0, 8, 0x45, 0x78, 0x69, 0x66]);
-    await expect(tryGeneratePhotoBlurhash(envWith(imagesReturning(transformed, capture)), original.buffer))
-      .resolves.toHaveLength(36);
+    await expect(
+      tryGeneratePhotoBlurhash(envWith(imagesReturning(transformed, capture)), original.buffer),
+    ).resolves.toHaveLength(36);
     await vi.waitFor(() => expect(capture.source).toEqual(original));
     expect(capture.transform).toEqual({ fit: "scale-down", width: 32, height: 32 });
     expect(capture.output).toEqual({ format: "image/png" });
@@ -142,8 +149,9 @@ describe("photo BlurHash preprocessing", () => {
   it("caps transformed encoded bytes before buffering and degrades with a safe warning", async () => {
     const warning = vi.spyOn(console, "warn").mockImplementation(() => undefined);
     const oversized = new Uint8Array(MAX_TRANSFORMED_PNG_BYTES + 1);
-    await expect(tryGeneratePhotoBlurhash(envWith(imagesReturning(oversized)), new ArrayBuffer(1)))
-      .resolves.toBeNull();
+    await expect(
+      tryGeneratePhotoBlurhash(envWith(imagesReturning(oversized)), new ArrayBuffer(1)),
+    ).resolves.toBeNull();
     expect(warning).toHaveBeenCalledWith({
       event: "photo_blurhash_generation_failed",
       stage: "buffer",

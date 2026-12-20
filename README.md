@@ -1,6 +1,6 @@
 # Stillframe
 
-Stillframe is a small, server-rendered photo gallery built with [zfb](https://github.com/Takazudo/zudo-front-builder) 9.0.3 (zudo-react and zudo-wind), and Cloudflare's D1, R2, and Images bindings. It is intentionally a plain web application: forms submit to the Worker, the Worker writes the binding-backed state, and the response redirects back to a clean URL.
+Stillframe is a small, server-rendered photo gallery built with [zfb](https://github.com/Takazudo/zudo-front-builder) 10.0.1 (zudo-react and zudo-wind), and Cloudflare's D1, R2, and Images bindings. It is intentionally a plain web application: forms submit to the Worker, the Worker writes the binding-backed state, and the response redirects back to a clean URL.
 
 **Live:** [zfb-example-img-gallery.zudolab.dev](https://zfb-example-img-gallery.zudolab.dev). `zfb.config.ts` defines the canonical origin. Cloudflare custom domains are dashboard-managed for the production Worker only; preview mode has no custom domain. The permanent workers.dev URL remains available as an operational fallback; see the [Cloudflare setup runbook](docs/cloudflare-setup.md).
 
@@ -26,7 +26,7 @@ Every mutation remains a plain `<form method="post">` fallback. Favorites and ow
 
 | Concern | How |
 | --- | --- |
-| Framework | zfb 9.0.3 with zudo-react (`@takazudo/zfb/zudo-react`) and zudo-wind (`owned-v1` reset, explicit tokens in `zfb.config.ts`, plus an authored parity block in `styles/global.css`). There is no Tailwind and no Preact. |
+| Framework | zfb 10.0.1 with zudo-react (`@takazudo/zfb/zudo-react`) and zudo-wind (`owned-v1` reset, explicit tokens in `zfb.config.ts`, plus an authored parity block in `styles/global.css`). There is no Tailwind and no Preact. |
 | Page rendering | Pages render through the named `renderToString` from `@takazudo/zfb/zudo-react/server` (see `lib/render.ts`) |
 | Stable assets | `pnpm build` runs `scripts/stable-assets.mjs`, which publishes the hashed CSS and islands entry under the stable aliases `/assets/app.css` and `/assets/islands.js` that SSR markup links to |
 | Rendering | **100% SSR** — every page exports `prerender = false`, except the single prerendered `pages/404.tsx` |
@@ -153,14 +153,16 @@ There is deliberately no `og_key` column. The card key is derived from the photo
 
 This is a standalone package. The zfb packages are ordinary npm registry dependencies with no `file:` links; the `zfb` CLI ships as prebuilt platform binaries through optional dependencies, so the package-install step is the whole setup.
 
-`@takazudo/zfb`, `@takazudo/zfb-runtime`, and `@takazudo/zfb-adapter-cloudflare` are exact-pinned and in lockstep at the validated `9.0.3`. `wrangler` is also exact-pinned, at `4.85.0`. The package manager is pnpm `12.29.0`, and the required Node version is `>=26.15.0` (zfb 5.0.0 raised `engines.node` from 22; this demo now requires Node.js 26.15.0). There is no Preact, Tailwind, or `tailwindcss` dependency: zudo-react is the owned JSX runtime and zudo-wind compiles the utility classes inside the zfb binary. zfb 8 bundles only with the embedded Rolldown bundler; do not set `ZFB_BUNDLER`, `ZFB_ROLLDOWN_PROTOTYPE`, or `ZFB_ESBUILD_BIN`. zfb 8 removes the global content helpers (`getCollection`, `getEntry`, content snapshots). This app keeps its content in D1 and does not import them.
+`@takazudo/zfb`, `@takazudo/zfb-runtime`, and `@takazudo/zfb-adapter-cloudflare` are exact-pinned and in lockstep at the validated `10.0.1`. `wrangler` is also exact-pinned, at `4.176.0`. The package manager is pnpm `12.26.0`, and the required Node version is `>=26.13.1`. `mise.toml` pins those same Node.js and pnpm versions. There is no Preact, Tailwind, or `tailwindcss` dependency: zudo-react is the owned JSX runtime and zudo-wind compiles the utility classes inside the zfb binary. zfb 8 bundles only with the embedded Rolldown bundler; do not set `ZFB_BUNDLER`, `ZFB_ROLLDOWN_PROTOTYPE`, or `ZFB_ESBUILD_BIN`. zfb 8 removes the global content helpers (`getCollection`, `getEntry`, content snapshots). This app keeps its content in D1 and does not import them. Unit and integration tests run through Vite+ (`vite-plus` 1.11.1, Vitest 5.1.2). `wrangler.toml` keeps `compatibility_date = "2026-05-01"` as the committed local-runtime contract.
 
 A major zfb bump (2.x to 3.x was one) is a migration, not a two-line edit: the renderer, the class grammar and the emitted asset shape all change. Use the `l-handle-zfb-update` skill (`.claude/skills/l-handle-zfb-update/SKILL.md`), which requires the parity and invariant checks listed there.
 
 Notes on the v3 shape of this app:
 
 - The three islands (`DisplaySettings`, `InfiniteGalleryControllerIsland`, `ThemeToggle`) are thin signals + `getScope()` wrappers around the framework-free controllers in `lib/`.
-- zfb 3.1.0 still rejects a few standard attributes (`meta property`, `popover*`, `input form`, `img fetchpriority`; [zfb#3359](https://github.com/Takazudo/zudo-front-builder/issues/3359)). `lib/unlisted-attributes.ts` renders that static markup with a placeholder spelling and restores the real name, and the primary menu (which contains an island) is a `<site-popover>` custom element. Remove both when the upstream issue is fixed.
+- zfb 10.0.1 accepts the standard attributes this app emits (`meta property`, `popover*`, `input form`, `img fetchpriority`). The primary menu is a native `<div popover>`.
+- zfb 10.0.1 prefetch startup constructs `IntersectionObserver` even when no link uses the viewport strategy. `scripts/stable-assets.mjs` guards that constructor so a missing or throwing `IntersectionObserver` still mounts islands and keeps the gallery manual-load fallback.
+- zfb 10.0.0 writes `zfb build` static output under decoded UTF-8 paths. This gallery's routes and emitted asset names are ASCII, so the build layout is unchanged.
 - zfb 3.1.0 emits portable source labels ([zfb#3388](https://github.com/Takazudo/zudo-front-builder/issues/3388)). The old path normalization workaround is removed; stable-assets and SSR invariants reject absolute diagnostics and still verify hashes, aliases and shared island identities.
 
 The checked-in upload path keeps `sharp` Node-only: it is used by the operator backfill script, never imported by the Worker bundle. The `blurhash` package is shared by the Worker encoder and the Node backfill encoder.
@@ -172,6 +174,7 @@ For a fresh checkout:
 ```sh
 git clone <repository-url>
 cd zfb-example-img-gallery
+mise install
 pnpm install --frozen-lockfile
 pnpm build
 ```
@@ -184,8 +187,8 @@ The checked-in scripts are:
 | `pnpm build` | `zfb build` followed by `node scripts/stable-assets.mjs` |
 | `pnpm preview` | `zfb preview` |
 | `pnpm typecheck` | `zfb check` |
-| `pnpm test` | Vitest `unit`, `ssr`, and `handlers` projects |
-| `pnpm test:all` | All Vitest projects, including `integration` |
+| `pnpm test` | Vite+ `unit`, `ssr`, and `handlers` projects |
+| `pnpm test:all` | All Vite+ test projects, including `integration` |
 | `pnpm dev:cf:setup` | Local D1 migration using `.wrangler/state`, then `pnpm build` |
 | `pnpm dev:cf` | The binding-backed loop: setup, `wrangler dev` on port 8788, and a file watcher that rebuilds |
 
@@ -291,7 +294,7 @@ The mandatory inner loop is:
 
 ```sh
 pnpm exec tsc --noEmit
-pnpm exec vitest run --project unit --project ssr --project handlers
+pnpm exec vp test run --project unit --project ssr --project handlers
 ```
 
 The browser-driven `@smoke` lane is part of the T1 CI gate. Its strategy and agent rules are documented in [TESTING.md](TESTING.md).

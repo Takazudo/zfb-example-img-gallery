@@ -1,7 +1,7 @@
-/// <reference types="@cloudflare/vitest-pool-workers/types" />
+/// <reference types="@cloudflare/vitest-plugin/types" />
 
 import { env } from "cloudflare:test";
-import { afterAll, describe, expect, it } from "vitest";
+import { afterAll, describe, expect, it } from "vite-plus/test";
 import type { Env } from "../../lib/env";
 import { isCanonicalPhotoBlurhash } from "../../lib/image-placeholder";
 import { getObject, preprocessAndStorePhoto, validateAndStore } from "../../lib/storage";

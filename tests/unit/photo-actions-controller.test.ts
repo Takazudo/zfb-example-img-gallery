@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it, vi } from "vite-plus/test";
 import { DELETE_RETRY_MESSAGE, PhotoActionsController } from "../../lib/photo-actions-controller";
 
 type Listener = (event: any) => void;
@@ -19,22 +19,41 @@ class FakeElement {
   kind = "element";
   matches(selector: string): boolean {
     if (selector === '[data-photo-select="true"]') return this.dataset.photoSelect === "true";
-    if (selector === "[data-photo-delete-form], [data-photo-bulk-delete-form]") return this.kind === "single" || this.kind === "bulk";
+    if (selector === "[data-photo-delete-form], [data-photo-bulk-delete-form]")
+      return this.kind === "single" || this.kind === "bulk";
     if (selector === "[data-photo-bulk-delete-form]") return this.kind === "bulk";
     return false;
   }
   closest(selector: string): FakeElement | null {
-    if (selector === "[data-photo-select-all]" && this.dataset.photoSelectAll !== undefined) return this;
+    if (selector === "[data-photo-select-all]" && this.dataset.photoSelectAll !== undefined)
+      return this;
     if (selector === "[data-photo-clear]" && this.dataset.photoClear !== undefined) return this;
     return null;
   }
-  querySelector<T>(selector: string): T | null { return (this.queries.get(selector) ?? null) as T | null; }
-  addEventListener(type: string, listener: Listener): void { this.listeners.set(type, listener); }
-  removeEventListener(type: string): void { this.listeners.delete(type); }
-  toggleAttribute(name: string, force: boolean): void { if (force) this.attributes.add(name); else this.attributes.delete(name); }
-  focus(): void { this.focused += 1; }
-  showModal(): void { this.open = true; }
-  close(): void { if (!this.open) return; this.open = false; this.listeners.get("close")?.({}); }
+  querySelector<T>(selector: string): T | null {
+    return (this.queries.get(selector) ?? null) as T | null;
+  }
+  addEventListener(type: string, listener: Listener): void {
+    this.listeners.set(type, listener);
+  }
+  removeEventListener(type: string): void {
+    this.listeners.delete(type);
+  }
+  toggleAttribute(name: string, force: boolean): void {
+    if (force) this.attributes.add(name);
+    else this.attributes.delete(name);
+  }
+  focus(): void {
+    this.focused += 1;
+  }
+  showModal(): void {
+    this.open = true;
+  }
+  close(): void {
+    if (!this.open) return;
+    this.open = false;
+    this.listeners.get("close")?.({});
+  }
 }
 
 function harness(
@@ -50,18 +69,24 @@ function harness(
   });
   const count = new FakeElement();
   const bulkDelete = new FakeElement();
-  const clear = new FakeElement(); clear.dataset.photoClear = "true";
-  const all = new FakeElement(); all.dataset.photoSelectAll = "true";
+  const clear = new FakeElement();
+  clear.dataset.photoClear = "true";
+  const all = new FakeElement();
+  all.dataset.photoSelectAll = "true";
   const documentListeners = new Map<string, { listener: Listener; capture: boolean }>();
   const document = {
-    addEventListener(type: string, listener: Listener, capture?: boolean) { documentListeners.set(type, { listener, capture: capture === true }); },
+    addEventListener(type: string, listener: Listener, capture?: boolean) {
+      documentListeners.set(type, { listener, capture: capture === true });
+    },
     removeEventListener: vi.fn(),
     querySelectorAll(selector: string) {
       if (selector === '[data-photo-select="true"]') return inputs;
       if (selector === "[data-photo-bulk-delete], [data-photo-clear]") return [bulkDelete, clear];
       return [];
     },
-    querySelector(selector: string) { return selector === "[data-photo-selected-count]" ? count : null; },
+    querySelector(selector: string) {
+      return selector === "[data-photo-selected-count]" ? count : null;
+    },
   } as unknown as Document;
   const dialog = new FakeElement();
   const message = new FakeElement();
@@ -71,7 +96,11 @@ function harness(
   const invalidateSnapshots = vi.fn();
   const refreshFeed = vi.fn(async () => true);
   const navigate = vi.fn();
-  const fetchMock = vi.fn(async () => response ?? new Response(JSON.stringify({ deletedIds: [1], redirectTo: "/my-photos" }), { status: 200 }));
+  const fetchMock = vi.fn(
+    async () =>
+      response ??
+      new Response(JSON.stringify({ deletedIds: [1], redirectTo: "/my-photos" }), { status: 200 }),
+  );
   const controller = new PhotoActionsController({
     document,
     dialog: dialog as unknown as HTMLDialogElement,
@@ -91,24 +120,50 @@ function harness(
     return event;
   };
   const singleForm = (id = 1, title = "Photo 1", returnTo = "/my-photos") => {
-    const form = new FakeElement(); form.kind = "single";
-    const idInput = new FakeElement(); idInput.value = String(id);
-    const returnInput = new FakeElement(); returnInput.value = returnTo;
-    const button = new FakeElement(); button.dataset.photoTitle = title;
+    const form = new FakeElement();
+    form.kind = "single";
+    const idInput = new FakeElement();
+    idInput.value = String(id);
+    const returnInput = new FakeElement();
+    returnInput.value = returnTo;
+    const button = new FakeElement();
+    button.dataset.photoTitle = title;
     form.queries.set('input[name="photo_id"]', idInput);
     form.queries.set('input[name="return_to"]', returnInput);
     form.queries.set('button[type="submit"]', button);
     return { form, button };
   };
   const bulkForm = () => {
-    const form = new FakeElement(); form.kind = "bulk";
-    const returnInput = new FakeElement(); returnInput.value = "/my-photos";
+    const form = new FakeElement();
+    form.kind = "bulk";
+    const returnInput = new FakeElement();
+    returnInput.value = "/my-photos";
     const button = new FakeElement();
     form.queries.set('input[name="return_to"]', returnInput);
     form.queries.set('button[type="submit"]', button);
     return { form, button };
   };
-  return { controller, inputs, count, bulkDelete, clear, all, dialog, message, error, confirm, cancel, fetchMock, invalidateSnapshots, refreshFeed, navigate, documentListeners, dispatch, singleForm, bulkForm };
+  return {
+    controller,
+    inputs,
+    count,
+    bulkDelete,
+    clear,
+    all,
+    dialog,
+    message,
+    error,
+    confirm,
+    cancel,
+    fetchMock,
+    invalidateSnapshots,
+    refreshFeed,
+    navigate,
+    documentListeners,
+    dispatch,
+    singleForm,
+    bulkForm,
+  };
 }
 
 describe("photo actions controller", () => {
@@ -122,7 +177,10 @@ describe("photo actions controller", () => {
     h.dispatch("click", h.clear);
     expect(h.controller.selectedCount).toBe(0);
     expect(h.bulkDelete.disabled).toBe(true);
-    const appended = new FakeElement(); appended.dataset.photoSelect = "true"; appended.value = "102"; appended.checked = true;
+    const appended = new FakeElement();
+    appended.dataset.photoSelect = "true";
+    appended.value = "102";
+    appended.checked = true;
     h.inputs.push(appended);
     h.dispatch("change", appended);
     expect(h.controller.selectedCount).toBe(1);
@@ -150,16 +208,21 @@ describe("photo actions controller", () => {
 
   it("submits exactly once after confirmation, invalidates snapshots, refreshes, and reconciles selection", async () => {
     let resolve!: (response: Response) => void;
-    const response = new Promise<Response>((done) => { resolve = done; });
+    const response = new Promise<Response>((done) => {
+      resolve = done;
+    });
     const h = harness(2, response);
-    h.inputs[0]!.checked = true; h.dispatch("change", h.inputs[0]!);
+    h.inputs[0]!.checked = true;
+    h.dispatch("change", h.inputs[0]!);
     const { form, button } = h.bulkForm();
     h.dispatch("submit", form, { submitter: button });
     h.confirm.listeners.get("click")?.({});
     h.confirm.listeners.get("click")?.({});
     expect(h.fetchMock).toHaveBeenCalledOnce();
     expect(h.confirm.disabled).toBe(true);
-    resolve(new Response(JSON.stringify({ deletedIds: [1], redirectTo: "/my-photos" }), { status: 200 }));
+    resolve(
+      new Response(JSON.stringify({ deletedIds: [1], redirectTo: "/my-photos" }), { status: 200 }),
+    );
     await h.controller.pending;
     expect(h.invalidateSnapshots).toHaveBeenCalledOnce();
     expect(h.refreshFeed).toHaveBeenCalledOnce();
@@ -187,8 +250,12 @@ describe("photo actions controller", () => {
   });
 
   it("keeps the dialog and selected state on failure so confirmation can be retried", async () => {
-    const h = harness(1, new Response(JSON.stringify({ error: "Server unavailable" }), { status: 503 }));
-    h.inputs[0]!.checked = true; h.dispatch("change", h.inputs[0]!);
+    const h = harness(
+      1,
+      new Response(JSON.stringify({ error: "Server unavailable" }), { status: 503 }),
+    );
+    h.inputs[0]!.checked = true;
+    h.dispatch("change", h.inputs[0]!);
     const { form, button } = h.bulkForm();
     h.dispatch("submit", form, { submitter: button });
     h.confirm.listeners.get("click")?.({});
@@ -202,7 +269,9 @@ describe("photo actions controller", () => {
 
   it("announces a stable retry message for network and malformed-response failures", async () => {
     let reject!: (error: Error) => void;
-    const response = new Promise<Response>((_resolve, fail) => { reject = fail; });
+    const response = new Promise<Response>((_resolve, fail) => {
+      reject = fail;
+    });
     const h = harness(1, response);
     const { form, button } = h.singleForm();
     h.dispatch("submit", form, { submitter: button });
@@ -214,7 +283,10 @@ describe("photo actions controller", () => {
   });
 
   it("uses the safe server destination when deleting the current detail", async () => {
-    const h = harness(1, new Response(JSON.stringify({ deletedIds: [1], redirectTo: "/favorites" }), { status: 200 }));
+    const h = harness(
+      1,
+      new Response(JSON.stringify({ deletedIds: [1], redirectTo: "/favorites" }), { status: 200 }),
+    );
     const { form, button } = h.singleForm();
     h.dispatch("submit", form, { submitter: button });
     h.confirm.listeners.get("click")?.({});
@@ -226,7 +298,9 @@ describe("photo actions controller", () => {
   it("uses the live route when an appended card carries its source page fallback", async () => {
     const h = harness(
       1,
-      new Response(JSON.stringify({ deletedIds: [1], redirectTo: "/my-photos?expanded=1" }), { status: 200 }),
+      new Response(JSON.stringify({ deletedIds: [1], redirectTo: "/my-photos?expanded=1" }), {
+        status: 200,
+      }),
       "https://example.test/my-photos?expanded=1",
     );
     const { form, button } = h.singleForm(1, "Appended photo", "/my-photos/page/2");

@@ -1,5 +1,5 @@
 import { renderToString } from "@takazudo/zfb/zudo-react/server";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import type { Env } from "../../lib/env";
 
 const h = vi.hoisted(() => ({
@@ -111,7 +111,9 @@ describe("Favorites collection routes", () => {
     expect(html).toContain('data-gallery-page="1"');
     expect(html).toContain('data-gallery-total-items="49"');
     expect(html).toContain('data-gallery-next-url="/favorites/page/2"');
-    expect(html).toMatch(/data-gallery-feed="true"[\s\S]*data-favorites-collection-heading="true"[\s\S]*49 favorites/);
+    expect(html).toMatch(
+      /data-gallery-feed="true"[\s\S]*data-favorites-collection-heading="true"[\s\S]*49 favorites/,
+    );
     expect(html).toContain('href="/favorites" aria-current="page"');
     expect(html).toContain('rel="canonical"');
     expect(html).toContain("https://gallery.example/favorites");
@@ -119,7 +121,9 @@ describe("Favorites collection routes", () => {
   });
 
   it("uses the clamped page returned by D1 for a later canonical route", async () => {
-    h.listFavoritePage.mockResolvedValue(page({ page: 3, totalItems: 49, totalPages: 3, hasPrev: true }));
+    h.listFavoritePage.mockResolvedValue(
+      page({ page: 3, totalItems: 49, totalPages: 3, hasPrev: true }),
+    );
     const result = await invoke(
       () => FavoritesPagedPage({ params: { page: "999" } }),
       "/favorites/page/999",
@@ -169,7 +173,11 @@ describe("Favorites mutation negotiation", () => {
   });
 
   it("keeps ordinary forms on the 303 contract and validates the return path", async () => {
-    const fields = new URLSearchParams({ photoId: "9", state: "unfavorited", return_to: "/photos/9" });
+    const fields = new URLSearchParams({
+      photoId: "9",
+      state: "unfavorited",
+      return_to: "/photos/9",
+    });
     const response = await invoke(FavoritesPage, "/favorites", {
       method: "POST",
       headers: { "content-type": "application/x-www-form-urlencoded" },
@@ -185,7 +193,9 @@ describe("Favorites mutation negotiation", () => {
       jsonPost({ photoId: 9, state: "favorited", return_to: "https://evil.example/" }),
     );
     expect((unsafe as Response).status).toBe(400);
-    expect(await (unsafe as Response).json()).toEqual({ error: "return_to must be a safe relative path." });
+    expect(await (unsafe as Response).json()).toEqual({
+      error: "return_to must be a safe relative path.",
+    });
     expect(h.setFavoriteState).toHaveBeenCalledTimes(1);
   });
 
@@ -193,11 +203,19 @@ describe("Favorites mutation negotiation", () => {
     const missingId = await invoke(FavoritesPage, "/favorites", jsonPost({ state: "favorited" }));
     expect((missingId as Response).status).toBe(400);
 
-    const badState = await invoke(FavoritesPage, "/favorites", jsonPost({ photoId: 9, state: "toggle" }));
+    const badState = await invoke(
+      FavoritesPage,
+      "/favorites",
+      jsonPost({ photoId: 9, state: "toggle" }),
+    );
     expect((badState as Response).status).toBe(400);
 
     h.setFavoriteState.mockResolvedValueOnce(null);
-    const missingPhoto = await invoke(FavoritesPage, "/favorites", jsonPost({ photoId: 404, state: "favorited" }));
+    const missingPhoto = await invoke(
+      FavoritesPage,
+      "/favorites",
+      jsonPost({ photoId: 404, state: "favorited" }),
+    );
     expect((missingPhoto as Response).status).toBe(404);
 
     const oversized = await invoke(FavoritesPage, "/favorites", {
@@ -233,7 +251,9 @@ describe("Favorites mutation negotiation", () => {
       body: form,
     });
     expect((redirectResponse as Response).status).toBe(303);
-    expect((redirectResponse as Response).headers.get("location")).toBe("/login?next=%2Fphotos%2F9");
+    expect((redirectResponse as Response).headers.get("location")).toBe(
+      "/login?next=%2Fphotos%2F9",
+    );
     expect(h.setFavoriteState).not.toHaveBeenCalled();
   });
 });

@@ -238,7 +238,7 @@ function cleanupFixtureRows() {
 
 function checkConfig() {
   assert(wranglerConfig.includes('compatibility_date = "2026-05-01"'),
-    "wrangler.toml must stay within Wrangler 4.85.0's local runtime date");
+    "wrangler.toml must keep the committed compatibility_date 2026-05-01");
   assert(wranglerConfig.includes('compatibility_flags = ["nodejs_compat"]'),
     "wrangler.toml must enable nodejs_compat");
   assert(wranglerConfig.includes('not_found_handling = "404-page"'),
@@ -259,7 +259,7 @@ function checkConfig() {
     '"/settings"', '"/upload"',
   ]) assert(wranglerConfig.includes(rule), `run_worker_first is missing ${rule}`);
   assert(!/\/og\/v\d+\/\*/.test(wranglerConfig),
-    "run_worker_first must not contain redundant /og/vN/* under Wrangler 4.85.0");
+    "run_worker_first must not contain redundant /og/vN/*");
   for (const section of ["[[d1_databases]]", "[[r2_buckets]]", "[[env.preview.d1_databases]]", "[[env.preview.r2_buckets]]"]) {
     assert(wranglerConfig.includes(section), `wrangler.toml is missing ${section}`);
   }

@@ -1,5 +1,5 @@
 import { renderToString } from "@takazudo/zfb/zudo-react/server";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vite-plus/test";
 
 const h = vi.hoisted(() => ({
   ctx: null as unknown as { env: unknown; request: Request },
@@ -43,7 +43,8 @@ function mockDb(options: MockDbOptions = {}) {
           return { results: [] as T[] };
         },
         async first<T>() {
-          if (lowered.includes("select id, name from tags")) return (options.tag ?? null) as T | null;
+          if (lowered.includes("select id, name from tags"))
+            return (options.tag ?? null) as T | null;
           if (lowered.includes("count(*) as n")) return { n: options.total ?? 0 } as T;
           return null;
         },
@@ -129,13 +130,23 @@ describe("tag route handlers", () => {
     expect(first.body).toContain('data-gallery-next-count="24"');
     expect(first.body).toContain(">Load next 24 photos</a>");
 
-    const middle = await invoke(TagDetailPage, "/tags/foo/page/2", { tag: "foo", page: "2" }, mockDb(options));
+    const middle = await invoke(
+      TagDetailPage,
+      "/tags/foo/page/2",
+      { tag: "foo", page: "2" },
+      mockDb(options),
+    );
     expect(middle.body).toContain('data-gallery-page="2"');
     expect(middle.body).toContain('data-gallery-next-url="/tags/foo/page/3"');
     expect(middle.body).toContain('data-gallery-next-count="1"');
     expect(middle.body).toContain(">Load next 1 photos</a>");
 
-    const final = await invoke(TagDetailPage, "/tags/foo/page/3", { tag: "foo", page: "3" }, mockDb(options));
+    const final = await invoke(
+      TagDetailPage,
+      "/tags/foo/page/3",
+      { tag: "foo", page: "3" },
+      mockDb(options),
+    );
     expect(final.body).toContain('data-gallery-page="3"');
     expect(final.body).toContain('data-gallery-terminal="true"');
     expect(final.body).not.toContain('data-gallery-next-link="true"');
@@ -160,7 +171,12 @@ describe("tag route handlers", () => {
       TagsPage,
       "/tags",
       undefined,
-      mockDb({ tags: [{ id: 1, name: "empty", photo_count: 0 }, { id: 2, name: "東京", photo_count: 4 }] }),
+      mockDb({
+        tags: [
+          { id: 1, name: "empty", photo_count: 0 },
+          { id: 2, name: "東京", photo_count: 4 },
+        ],
+      }),
     );
     expect(result.status).toBe(200);
     expect(result.body).toContain('href="/tags/empty"');
