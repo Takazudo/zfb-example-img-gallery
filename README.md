@@ -1,6 +1,6 @@
 # Stillframe
 
-Stillframe is a small, server-rendered photo gallery built with [zfb](https://github.com/Takazudo/zudo-front-builder) 10.0.1 (zudo-react and zudo-wind), and Cloudflare's D1, R2, and Images bindings. It is intentionally a plain web application: forms submit to the Worker, the Worker writes the binding-backed state, and the response redirects back to a clean URL.
+Stillframe is a small, server-rendered photo gallery built with [zfb](https://github.com/Takazudo/zudo-front-builder) 10.1.0 (zudo-react and zudo-wind), and Cloudflare's D1, R2, and Images bindings. It is intentionally a plain web application: forms submit to the Worker, the Worker writes the binding-backed state, and the response redirects back to a clean URL.
 
 **Live:** [zfb-example-img-gallery.zudolab.dev](https://zfb-example-img-gallery.zudolab.dev). `zfb.config.ts` defines the canonical origin. Cloudflare custom domains are dashboard-managed for the production Worker only; preview mode has no custom domain. The permanent workers.dev URL remains available as an operational fallback; see the [Cloudflare setup runbook](docs/cloudflare-setup.md).
 
@@ -26,7 +26,7 @@ Every mutation remains a plain `<form method="post">` fallback. Favorites and ow
 
 | Concern | How |
 | --- | --- |
-| Framework | zfb 10.0.1 with zudo-react (`@takazudo/zfb/zudo-react`) and zudo-wind (`owned-v1` reset, explicit tokens in `zfb.config.ts`, plus an authored parity block in `styles/global.css`). There is no Tailwind and no Preact. |
+| Framework | zfb 10.1.0 with zudo-react (`@takazudo/zfb/zudo-react`) and zudo-wind (`owned-v1` reset, explicit tokens in `zfb.config.ts`, plus an authored parity block in `styles/global.css`). There is no Tailwind and no Preact. |
 | Page rendering | Pages render through the named `renderToString` from `@takazudo/zfb/zudo-react/server` (see `lib/render.ts`) |
 | Stable assets | `pnpm build` runs `scripts/stable-assets.mjs`, which publishes the hashed CSS and islands entry under the stable aliases `/assets/app.css` and `/assets/islands.js` that SSR markup links to |
 | Rendering | **100% SSR** — every page exports `prerender = false`, except the single prerendered `pages/404.tsx` |
@@ -153,7 +153,7 @@ There is deliberately no `og_key` column. The card key is derived from the photo
 
 This is a standalone package. The zfb packages are ordinary npm registry dependencies with no `file:` links; the `zfb` CLI ships as prebuilt platform binaries through optional dependencies, so the package-install step is the whole setup.
 
-`@takazudo/zfb`, `@takazudo/zfb-runtime`, and `@takazudo/zfb-adapter-cloudflare` are exact-pinned and in lockstep at the validated `10.0.1`. `wrangler` is also exact-pinned, at `4.176.0`. The package manager is pnpm `12.26.0`, and the required Node version is `>=26.13.1`. `mise.toml` pins those same Node.js and pnpm versions. There is no Preact, Tailwind, or `tailwindcss` dependency: zudo-react is the owned JSX runtime and zudo-wind compiles the utility classes inside the zfb binary. zfb 8 bundles only with the embedded Rolldown bundler; do not set `ZFB_BUNDLER`, `ZFB_ROLLDOWN_PROTOTYPE`, or `ZFB_ESBUILD_BIN`. zfb 8 removes the global content helpers (`getCollection`, `getEntry`, content snapshots). This app keeps its content in D1 and does not import them. Unit and integration tests run through Vite+ (`vite-plus` 1.11.1, Vitest 5.1.2). `wrangler.toml` keeps `compatibility_date = "2026-05-01"` as the committed local-runtime contract.
+`@takazudo/zfb`, `@takazudo/zfb-runtime`, and `@takazudo/zfb-adapter-cloudflare` are exact-pinned and in lockstep at the validated `10.1.0`. `wrangler` is also exact-pinned, at `4.176.0`. The package manager is pnpm `12.26.0`, and the required Node version is `>=26.13.1`. `mise.toml` pins those same Node.js and pnpm versions. There is no Preact, Tailwind, or `tailwindcss` dependency: zudo-react is the owned JSX runtime and zudo-wind compiles the utility classes inside the zfb binary. zfb 8 bundles only with the embedded Rolldown bundler; do not set `ZFB_BUNDLER`, `ZFB_ROLLDOWN_PROTOTYPE`, or `ZFB_ESBUILD_BIN`. zfb 8 removes the global content helpers (`getCollection`, `getEntry`, content snapshots). This app keeps its content in D1 and does not import them. Unit and integration tests run through Vite+ (`vite-plus` 1.11.1, Vitest 5.1.2). `wrangler.toml` keeps `compatibility_date = "2026-05-01"` as the committed local-runtime contract.
 
 A major zfb bump (2.x to 3.x was one) is a migration, not a two-line edit: the renderer, the class grammar and the emitted asset shape all change. Use the `l-handle-zfb-update` skill (`.claude/skills/l-handle-zfb-update/SKILL.md`), which requires the parity and invariant checks listed there.
 
