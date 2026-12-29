@@ -45,7 +45,7 @@ function fixture(entrySource?: string) {
 
 describe("stable generated assets", () => {
   it("guards zfb prefetch startup when IntersectionObserver is missing or throws", () => {
-    const source = 'function initViewportObserver(){return R||(R=new IntersectionObserver(e=>{prefetch(e)},{threshold:0}),R)}';
+    const source = 'function initViewportObserver(){return z||(z=new IntersectionObserver(e=>{prefetch(e)},{threshold:0}),z)}';
     const guarded = guardPrefetchViewportObserver(source);
     expect(guarded).toContain('typeof IntersectionObserver!="function"');
     expect(guarded).toContain("catch{return{observe(){},unobserve(){},disconnect(){}}}");
