@@ -20,3 +20,6 @@ catalog:
 overrides:
   vite@*: "catalog:"
   vitest@*: "catalog:"
+
+trustPolicyExclude:
+  - '@takazudo/*'
